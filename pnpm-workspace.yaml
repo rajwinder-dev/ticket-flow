@@ -2,4 +2,20 @@ packages:
   - 'packages/*'
   - 'app/*'
 
+allowBuilds:
+  '@google/genai': true
+  '@parcel/watcher': true
+  '@prisma/engines': true
+  '@swc/core': true
+  core-js-pure: true
+  esbuild: true
+  less: true
+  msgpackr-extract: true
+  nx: true
+  prisma: true
+  protobufjs: true
+  sharp: true
+  unrs-resolver: true
+  workerd: true
+
 injectWorkspacePackages: true
