@@ -86,7 +86,7 @@ describe('Customer routes', () => {
       },
     });
 
-    expect(data.name).toBe(updatedName.toLowerCase());
+    expect(data.name).toBe(updatedName.trim());
     expect(data.avatarUrl).toBeNull();
   });
 

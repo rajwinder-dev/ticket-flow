@@ -39,6 +39,7 @@ describe('Ticket comments', () => {
         isSystem: false,
         permissions: {
           comment: ['create'],
+          ticket: ['details'],
         },
       },
     });

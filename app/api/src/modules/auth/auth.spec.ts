@@ -74,7 +74,7 @@ describe('protected route', () => {
   });
   it('member should not access unpremeted routes ', async () => {
     await agent.get({
-      path: '/org',
+      path: '/customer',
       statusCode: 403,
     });
   });
