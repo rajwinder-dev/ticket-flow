@@ -23,6 +23,10 @@ roleRouter
     validationMiddleware(updateRoleInput),
     roleController.updateRole,
   )
-  .delete(authMiddleware.restrictToOwner, roleController.deleteRole);
+  .delete(
+    authMiddleware.restrictToOwner,
+    validationMiddleware(validUuidParams),
+    roleController.deleteRole,
+  );
 
 export default roleRouter;

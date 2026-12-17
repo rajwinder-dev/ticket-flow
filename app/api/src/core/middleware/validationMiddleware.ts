@@ -52,7 +52,12 @@ export function validationMiddleware
             formatZodErrors(result.error),
           ),
         );
-      req.query = result.data as Record<string, string>;
+      Object.defineProperty(req, "query", {
+        value: result.data as Record<string, string>,
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
     }
 
     next();

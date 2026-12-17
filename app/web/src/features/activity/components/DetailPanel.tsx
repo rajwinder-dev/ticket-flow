@@ -42,10 +42,14 @@ export function DetailPanel({ log }: { log: ActivityLogSchema }) {
             Metadata
           </p>
           <div className="bg-muted/50 space-y-1 rounded-md p-3 font-mono text-xs">
-            {Object?.entries(log.metadata)?.map(([k, v]) => (
+            {Object.entries(log.metadata).map(([k, v]) => (
               <div key={k} className="group flex items-center gap-2">
                 <span className="text-muted-foreground">{k}:</span>
-                <span className="flex-1 break-all">{v}</span>
+                <span className="flex-1 break-all">
+                  {typeof v === "object" && v !== null
+                    ? JSON.stringify(v)
+                    : String(v ?? "—")}
+                </span>
               </div>
             ))}
           </div>

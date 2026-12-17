@@ -1,5 +1,5 @@
 import { CreateTicketInput } from '@org/zod';
-import { appError } from '../../../core/utils/appError.js';
+import { log } from '@org/utils';
 import {
   getTenantClient,
   Priority,
@@ -7,7 +7,9 @@ import {
   Prisma,
   Sentiment,
   TicketAction,
+  TicketStatus,
 } from '@org/database';
+import { appError } from '../../../core/utils/appError.js';
 import { readableId } from '../../../core/utils/utils.js';
 import { ActivityService } from '../../activity/activity.service.js';
 import { CustomerService } from '../../customer/customer.service.js';
@@ -40,15 +42,21 @@ export class TicketService {
     );
 
     if (!groupId) {
-      // ai get response
-      const aiResponse = await TicketAiService.analyzeTicket({
-        organizationId,
-        data: {
-          subject: data.subject,
-          description: data.description,
-        },
-      });
-      // if ai get response
+      let aiResponse = undefined;
+      try {
+        aiResponse = await TicketAiService.analyzeTicket({
+          organizationId,
+          data: {
+            subject: data.subject,
+            description: data.description,
+          },
+        });
+      } catch (err) {
+        log.error(
+          `AI ticket analysis failed, falling back to default group: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+
       if (aiResponse) {
         const { groupId: aiGroupId, ...rest } = aiResponse;
         if (aiResponse.confidence < 0.8 || !aiGroupId) {
@@ -57,6 +65,8 @@ export class TicketService {
           data = { ...data, ...rest };
           groupId = aiGroupId;
         }
+      } else {
+        groupId = await QueueGroupService.getDefaultGroup(organizationId);
       }
     }
     if (!queueId && groupId) {
@@ -93,6 +103,8 @@ export class TicketService {
         nextQueueId: queueId,
         organizationId,
         action: 'ASSIGNED',
+        changedById: userId,
+        toGroupId: groupId,
       });
       await ActivityService.lagActivity({
         organizationId,
@@ -202,6 +214,9 @@ export class TicketService {
     version?: number;
   }) => {
     const tenantDb = getTenantClient(organizationId);
+    const existingTicket = await tenantDb.ticket.findUnique({
+      where: { id: ticketId, organizationId },
+    });
     const updatedTicket = await tenantDb.ticket.update({
       where: { id: ticketId, organizationId, version },
       data: {
@@ -215,11 +230,11 @@ export class TicketService {
       organizationId,
       actorId: userId,
       actorType: 'USER',
-      message: 'ticket updated is created',
+      message: 'ticket updated',
       event: 'ticket.updated',
       entityId: ticketId,
       entityType: 'TICKET',
-      oldData: input,
+      oldData: existingTicket,
       newData: updatedTicket,
     });
     if (updatedTicket.assignedTo)
@@ -229,7 +244,7 @@ export class TicketService {
         data: {
           organizationId,
           channel: 'IN_APP',
-          title: 'New Ticket created and assigned',
+          title: 'Ticket updated',
           message: `Ticket ${updatedTicket.code} has been updated.`,
           type: 'TICKET',
           actorId: userId,
@@ -267,6 +282,8 @@ export class TicketService {
         confidence: true,
         updatedAt: true,
         version: true,
+        assignedTo: true,
+        queueId: true,
         assignedToUser: {
           select: {
             email: true,
@@ -354,6 +371,10 @@ export class TicketService {
     action,
     reason,
     priority,
+    changedById,
+    fromGroupId,
+    toGroupId,
+    nextStatus,
   }: {
     ticketId: string;
     nextAgentId: string;
@@ -362,28 +383,30 @@ export class TicketService {
     action: TicketAction;
     reason?: string;
     priority?: Priority;
+    changedById?: string;
+    fromGroupId?: string;
+    toGroupId?: string;
+    nextStatus?: TicketStatus;
   }) => {
     const tenantDb = getTenantClient(organizationId);
     const ticketData = await tenantDb.$transaction(async (tx) => {
       const currentTicket = await tx.ticket.findUnique({
         where: { id: ticketId },
       });
-      // ! ts ignore undefined case
-      //  todo: if queue id not in ticket then find
-      // decrement previous agent (only if different)
+
+      // Decrement previous agent workload safely (won't throw P2025 if agent left queue)
       if (
         currentTicket?.assignedTo &&
-        currentTicket.assignedTo !== nextAgentId &&
+        (currentTicket.assignedTo !== nextAgentId ||
+          currentTicket.queueId !== nextQueueId) &&
         currentTicket.queueId
       ) {
-        await tx.queueAgent.update({
+        await tx.queueAgent.updateMany({
           where: {
-            queueId_agentId_organizationId: {
-              agentId: currentTicket.assignedTo,
-              organizationId,
-
-              queueId: currentTicket.queueId,
-            },
+            agentId: currentTicket.assignedTo,
+            organizationId,
+            queueId: currentTicket.queueId,
+            ticketCount: { gt: 0 },
           },
           data: {
             ticketCount: { decrement: 1 },
@@ -391,12 +414,18 @@ export class TicketService {
         });
       }
 
+      const resolvedStatus: TicketStatus =
+        nextStatus ??
+        (action === 'ESCALATED'
+          ? 'ESCALATED'
+          : (currentTicket?.status ?? 'OPEN'));
+
       const updatedTicket = await tx.ticket.update({
         where: { id: ticketId },
         data: {
           assignedTo: nextAgentId,
           queueId: nextQueueId,
-          status: 'OPEN',
+          status: resolvedStatus,
           priority,
         },
       });
@@ -404,31 +433,39 @@ export class TicketService {
         data: {
           ticketId,
           action,
+          fromStatus: currentTicket?.status,
+          toStatus: resolvedStatus,
+          fromPriority: currentTicket?.priority,
+          toPriority: priority ?? currentTicket?.priority,
           fromQueueId: currentTicket?.queueId,
           toQueueId: updatedTicket.queueId,
           fromAgentId: currentTicket?.assignedTo,
           toAgentId: updatedTicket.assignedTo,
+          fromGroupId,
+          toGroupId,
+          changedById,
           escalationReason: reason,
           organizationId,
         },
       });
-      // increment new agent
-      await tx.queueAgent.update({
-        where: {
-          queueId_agentId_organizationId: {
+
+      // Increment new agent workload safely
+      if (updatedTicket.queueId) {
+        await tx.queueAgent.updateMany({
+          where: {
             agentId: nextAgentId,
             organizationId,
-            // ! ts ignore undefined field
-            queueId: updatedTicket.queueId!,
+            queueId: updatedTicket.queueId,
           },
-        },
-        data: {
-          ticketCount: { increment: 1 },
-        },
-      });
+          data: {
+            ticketCount: { increment: 1 },
+          },
+        });
+      }
 
       return { currentTicket, updatedTicket };
     });
+    SocketService.invlidOrganizationQuery({ organizationId, keys: ['ticket'] });
     return ticketData;
   };
 }

@@ -23,11 +23,13 @@ const DashboardPage = () => {
   const { recentTickets, summary, isLoadingSummary, isLoadingRecentTicket } =
     useDashboard({ orgId });
 
-  // Calculate remaining open/active work
+  // Calculate remaining open/active work (includes OPEN and ESCALATED)
   const Remaining = summary
-    ? (summary?.data.IN_PROGRESS || 0) +
+    ? (summary?.data.OPEN || 0) +
+      (summary?.data.IN_PROGRESS || 0) +
       (summary?.data.ON_HOLD || 0) +
-      (summary?.data.REOPENED || 0)
+      (summary?.data.REOPENED || 0) +
+      (summary?.data.ESCALATED || 0)
     : 0;
 
   // Fixed the math bug here: changed RESOLVED + RESOLVED to RESOLVED + CLOSED
@@ -83,12 +85,13 @@ const DashboardPage = () => {
                 </p>
               ) : (
                 recentTickets?.data.map((ticket) => (
-                  <div
+                  <Link
                     key={ticket.id}
-                    className="space-y-2 rounded-md border p-3"
+                    to={`/org/${orgId}/ticket/${ticket.id}`}
+                    className="hover:bg-muted/50 block space-y-2 rounded-md border p-3 transition-colors"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="font-mono text-xs">{ticket.id}</p>
+                      <p className="font-mono text-xs">{ticket.code}</p>
                       <Badge variant="outline">{ticket.priority}</Badge>
                     </div>
                     <p className="text-sm font-medium break-words">
@@ -99,7 +102,7 @@ const DashboardPage = () => {
                       <span>-</span>
                       <span>{ticket.assignedToUser?.name || 'Unassigned'}</span>
                     </div>
-                  </div>
+                  </Link>
                 ))
               )}
             </div>

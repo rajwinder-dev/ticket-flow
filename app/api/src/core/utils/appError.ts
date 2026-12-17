@@ -22,7 +22,8 @@ type Code =
   | 'INVALID_JSON'
   | 'VERSION_MISSMATCH'
   | 'INVALID_SESSION'
-  | 'UNSUPPORTED_EVENT';
+  | 'UNSUPPORTED_EVENT'
+  | 'AI_UNAVAILABLE';
 export class appError extends Error {
   statusCode: number;
   status: string;
@@ -35,7 +36,7 @@ export class appError extends Error {
     this.code = code || 'UNKNOWN';
     this.status = `${statusCode}`.startsWith('4') ? 'fail' : 'error';
     this.message = message;
-    this.isOperational = code ? false : true;
+    this.isOperational = true;
     this.data = data;
     Error.captureStackTrace(this, this.constructor);
   }

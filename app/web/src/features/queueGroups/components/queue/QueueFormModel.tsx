@@ -8,7 +8,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQueue } from '@org/core';
+import { useQueue, useQueueGroupStore } from '@org/core';
 import {
   updateQueueInput,
   type QueueSchemaResponse,
@@ -25,7 +25,10 @@ interface QueueFormModalProps {
 }
 
 export function QueueFormModal({ open, queue, onClose }: QueueFormModalProps) {
-  const { updatedQueue, isUpdatingQueue } = useQueue();
+  const { selectedId } = useQueueGroupStore();
+  const { updatedQueue, isUpdatingQueue } = useQueue({
+    groupId: selectedId ?? undefined,
+  });
   const {
     register,
     handleSubmit,

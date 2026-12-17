@@ -131,10 +131,11 @@ export function LoginForm({
         </CardContent>
       </Card>
       <Button
-        type="submit"
+        type="button"
         variant={'outline'}
+        disabled={isLoggingIn}
         onClick={() =>
-          onSubmit({ email: 'rajwindersxxx@gmail.com', password: '8968585382' })
+          onSubmit({ email: 'owner@ticketflow.dev', password: 'Demo@1234' })
         }
       >
         Login Demo account

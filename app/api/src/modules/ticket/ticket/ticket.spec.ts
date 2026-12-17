@@ -22,6 +22,7 @@ const {
   mockTxTicketUpdate,
   mockTxTicketTransitionCreate,
   mockTxQueueAgentUpdate,
+  mockTxQueueAgentUpdateMany,
 } = vi.hoisted(() => ({
   mockTicketCreate: vi.fn(),
   mockTicketUpdate: vi.fn(),
@@ -32,6 +33,7 @@ const {
   mockTxTicketUpdate: vi.fn(),
   mockTxTicketTransitionCreate: vi.fn(),
   mockTxQueueAgentUpdate: vi.fn(),
+  mockTxQueueAgentUpdateMany: vi.fn(),
 }));
 
 vi.mock('@org/database', () => ({
@@ -114,7 +116,10 @@ describe('TicketService', () => {
           update: mockTxTicketUpdate,
         },
         ticketTransition: { create: mockTxTicketTransitionCreate },
-        queueAgent: { update: mockTxQueueAgentUpdate },
+        queueAgent: {
+          update: mockTxQueueAgentUpdate,
+          updateMany: mockTxQueueAgentUpdateMany,
+        },
       }),
     );
   });
@@ -213,13 +218,21 @@ describe('TicketService', () => {
   // ---------------------------------------------------------------------
   describe('updateTicket', () => {
     it('increments version, logs activity, notifies the assignee, and invalidates socket cache', async () => {
+      const existingTicket = {
+        id: 'ticket_1',
+        code: 'TKT-0001',
+        status: 'OPEN',
+        assignedTo: 'agent_1',
+        version: 1,
+      };
       const updatedTicket = {
         id: 'ticket_1',
         code: 'TKT-0001',
         assignedTo: 'agent_1',
         version: 2,
       };
-      mockTicketUpdate.mockReturnValue(updatedTicket);
+      mockTicketFindUnique.mockResolvedValue(existingTicket);
+      mockTicketUpdate.mockResolvedValue(updatedTicket);
       mockedSendNotification.mockReturnValue(Promise.resolve());
       const input = { status: 'CLOSED' } as any;
 
@@ -239,7 +252,7 @@ describe('TicketService', () => {
         expect.objectContaining({
           event: 'ticket.updated',
           entityId: 'ticket_1',
-          oldData: input,
+          oldData: existingTicket,
           newData: updatedTicket,
         }),
       );
@@ -430,26 +443,23 @@ describe('TicketService', () => {
         reason: 'load balancing',
       });
 
-      // Previous agent decremented.
-      expect(mockTxQueueAgentUpdate).toHaveBeenCalledWith({
+      // Previous agent decremented safely via updateMany.
+      expect(mockTxQueueAgentUpdateMany).toHaveBeenCalledWith({
         where: {
-          queueId_agentId_organizationId: {
-            agentId: 'agent_old',
-            organizationId: 'org_1',
-            queueId: 'queue_old',
-          },
+          agentId: 'agent_old',
+          organizationId: 'org_1',
+          queueId: 'queue_old',
+          ticketCount: { gt: 0 },
         },
         data: { ticketCount: { decrement: 1 } },
       });
 
-      // New agent incremented.
-      expect(mockTxQueueAgentUpdate).toHaveBeenCalledWith({
+      // New agent incremented safely via updateMany.
+      expect(mockTxQueueAgentUpdateMany).toHaveBeenCalledWith({
         where: {
-          queueId_agentId_organizationId: {
-            agentId: 'agent_new',
-            organizationId: 'org_1',
-            queueId: 'queue_new',
-          },
+          agentId: 'agent_new',
+          organizationId: 'org_1',
+          queueId: 'queue_new',
         },
         data: { ticketCount: { increment: 1 } },
       });
@@ -504,8 +514,8 @@ describe('TicketService', () => {
       });
 
       // Only one call — the increment — no decrement for the "same agent" case.
-      expect(mockTxQueueAgentUpdate).toHaveBeenCalledTimes(1);
-      expect(mockTxQueueAgentUpdate).toHaveBeenCalledWith(
+      expect(mockTxQueueAgentUpdateMany).toHaveBeenCalledTimes(1);
+      expect(mockTxQueueAgentUpdateMany).toHaveBeenCalledWith(
         expect.objectContaining({ data: { ticketCount: { increment: 1 } } }),
       );
     });
@@ -531,7 +541,7 @@ describe('TicketService', () => {
         action: 'ASSIGNED' as any,
       });
 
-      expect(mockTxQueueAgentUpdate).toHaveBeenCalledTimes(1);
+      expect(mockTxQueueAgentUpdateMany).toHaveBeenCalledTimes(1);
     });
   });
 

@@ -16,7 +16,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { useQueue } from '@org/core';
+import { useQueue, useQueueGroupStore } from '@org/core';
 import type { QueueSchemaResponse } from '@org/zod';
 import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -29,15 +29,19 @@ interface QueueActionsMenuProps {
 
 export function QueueActionsMenu({ queue, onEdit }: QueueActionsMenuProps) {
   const [showConfirmDelete, setShowConfirm] = useState(false);
-  const { deleteQueue, isDeletingQueue } = useQueue();
+  const { selectedId } = useQueueGroupStore();
+  const { deleteQueue, isDeletingQueue } = useQueue({
+    groupId: selectedId ?? undefined,
+  });
   const handleQueueDelete = (id: string) => {
     deleteQueue(id, {
       onSuccess: () => {
         toast.success('queue deleted successfully');
-        setShowConfirm(true);
+        setShowConfirm(false);
       },
       onError: (error) => {
         toast.error(error.message);
+        setShowConfirm(false);
       },
     });
   };
@@ -77,7 +81,7 @@ export function QueueActionsMenu({ queue, onEdit }: QueueActionsMenuProps) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <AlertDialog open={showConfirmDelete}>
+      <AlertDialog open={showConfirmDelete} onOpenChange={setShowConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Do you to want to delete queue</AlertDialogTitle>

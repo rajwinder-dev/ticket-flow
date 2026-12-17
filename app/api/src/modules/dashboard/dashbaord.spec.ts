@@ -45,6 +45,7 @@ describe('dashboardService', () => {
         CLOSED: 2,
         ON_HOLD: 0,
         REOPENED: 0,
+        ESCALATED: 0,
         TOTAL: 5,
       });
     });

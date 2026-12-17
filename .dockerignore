@@ -1,0 +1,28 @@
+# Dependencies & build artifacts
+node_modules
+**/node_modules
+dist
+**/dist
+out-tsc
+**/out-tsc
+*.tsbuildinfo
+
+# Secrets & local environment files
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+
+# VCS, caches, logs & editor files
+.git
+.gitignore
+.nx
+.wrangler
+**/.wrangler
+.vscode
+logs
+**/logs
+tmp
+*.log
+coverage

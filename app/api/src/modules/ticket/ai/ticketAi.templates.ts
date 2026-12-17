@@ -53,7 +53,8 @@ export const ticketAnalyzeTemplateSchema = {
       type: Type.STRING,
     },
     groupId: {
-      type: Type.STRING || Type.NULL,
+      type: Type.STRING,
+      nullable: true,
     },
   },
   required: [

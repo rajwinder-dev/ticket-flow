@@ -4,18 +4,24 @@ import type {  ReactNode } from "react";
 type LoadingSelectProps = {
   isLoading: boolean;
   placeholder?: string;
-  defaultValue: string | undefined;
-  onValueChange: (value: string) => void
+  value?: string;
+  defaultValue?: string | undefined;
+  onValueChange: (value: string) => void;
   children: ReactNode;
-} ;
+};
 export const LoadingSelect = ({
   isLoading,
   placeholder,
   onValueChange,
+  value,
   defaultValue,
   children,
 }: LoadingSelectProps) => (
-  <Select onValueChange={onValueChange} defaultValue={defaultValue}>
+  <Select
+    onValueChange={onValueChange}
+    value={value}
+    defaultValue={defaultValue}
+  >
     <SelectTrigger>
       {isLoading ? (
         <span className="text-muted-foreground flex items-center gap-2 text-sm">

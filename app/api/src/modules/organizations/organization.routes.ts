@@ -12,11 +12,12 @@ organizationRouter.post(
   validationMiddleware(createOrganizationInput),
   OrganizationController.createOrganization,
 );
-organizationRouter.use(authMiddleware.tenant, authMiddleware.restrictToOwner);
+organizationRouter.use(authMiddleware.tenant);
 
 organizationRouter
   .route('/')
   .patch(
+    authMiddleware.restrictToOwner,
     validationMiddleware(updateOrganizationInput),
     OrganizationController.updateOrganization,
   )

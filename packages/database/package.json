@@ -18,9 +18,9 @@
   "scripts": {
     "build": "prisma generate && tsc -b",
     "dev": "tsc -w",
-    "seed": "tsx ./prisma/seed.ts",
+    "seed": "NODE_OPTIONS=\"--conditions=@org/source\" tsx ./prisma/seed.ts",
     "push": " prisma generate && prisma db push",
-    "seedAdmin": "ts-node prisma/seed.ts --admin",
+    "seedAdmin": "NODE_OPTIONS=\"--conditions=@org/source\" tsx ./prisma/seed.ts --admin",
     "deploy": "prisma migrate deploy",
     "migrate": "prisma migrate dev",
     "reset": "prisma migrate reset",
@@ -37,7 +37,7 @@
     "prisma": "^7.4.2",
     "tslib": "^2.3.0",
     "tsx": "^4.23.0",
-    "typescript": "^7.0.2",
+    "typescript": "~6.0.3",
     "zod": "^4.3.6"
   }
 }

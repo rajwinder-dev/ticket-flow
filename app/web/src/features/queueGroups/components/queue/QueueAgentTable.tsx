@@ -1,5 +1,5 @@
 import { Search } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 
 // Shadcn/UI & Components
@@ -36,6 +36,18 @@ export function QueueAgentTable({
 
   // Unify loading metrics across both local query data and parent state triggers
   const isLoading = isParentLoading || isLoadingQueuesAgents;
+
+  const filteredAgents = useMemo(() => {
+    const list = queuesAgents?.data ?? [];
+    const q = agentSearch.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter(
+      (m) =>
+        (m.name ?? '').toLowerCase().includes(q) ||
+        (m.email ?? '').toLowerCase().includes(q) ||
+        (m.role ?? '').toLowerCase().includes(q),
+    );
+  }, [queuesAgents?.data, agentSearch]);
 
   // Helper to get initials (e.g., "Alayna_Dare" -> "AD")
   const getInitials = (name: string) => {
@@ -119,17 +131,19 @@ export function QueueAgentTable({
                     </TableCell>
                   </TableRow>
                 ))
-              ) : queuesAgents?.data.length === 0 ? (
+              ) : filteredAgents.length === 0 ? (
                 <TableRow>
                   <TableCell
                     colSpan={3}
                     className="text-muted-foreground h-24 text-center"
                   >
-                    No agents assigned to this queue.
+                    {agentSearch.trim()
+                      ? 'No agents match your search.'
+                      : 'No agents assigned to this queue.'}
                   </TableCell>
                 </TableRow>
               ) : (
-                queuesAgents?.data.map((member: QueueMembersSchemaResponse) => (
+                filteredAgents.map((member: QueueMembersSchemaResponse) => (
                   <TableRow
                     key={member.id}
                     className="hover:bg-muted/50 cursor-pointer"

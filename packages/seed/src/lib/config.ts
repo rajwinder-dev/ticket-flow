@@ -17,14 +17,29 @@ export interface SeedConfig {
   INVITES_COUNT: number;        // per organization
 }
 
-export type SeedProfile =
+export type BulkSeedProfile =
   | 'tiny'
   | 'small'
   | 'medium'
   | 'large'
   | 'stress';
 
-const PROFILES: Record<SeedProfile, SeedConfig> = {
+export type SeedProfile = 'demo' | BulkSeedProfile;
+
+export const VALID_SEED_PROFILES: readonly SeedProfile[] = [
+  'demo',
+  'tiny',
+  'small',
+  'medium',
+  'large',
+  'stress',
+] as const;
+
+export function isSeedProfile(value: string): value is SeedProfile {
+  return (VALID_SEED_PROFILES as readonly string[]).includes(value);
+}
+
+const PROFILES: Record<BulkSeedProfile, SeedConfig> = {
   tiny: {
     USER_COUNT: 100,
     OWNER_COUNT: 5,
@@ -122,7 +137,7 @@ const PROFILES: Record<SeedProfile, SeedConfig> = {
 };
 
 export function generateSeedConfig(
-  profile: SeedProfile = 'tiny',
+  profile: BulkSeedProfile = 'tiny',
 ): SeedConfig {
   return PROFILES[profile];
 }

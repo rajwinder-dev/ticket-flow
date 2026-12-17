@@ -35,16 +35,18 @@ export const updateMyDetailsInput = {
 };
 
 export const userSchemaResponse = z.object({
-  location: z.string().nullable(),
-  phoneNo: z.string().nullable(),
-  avatar: z.string().nullable(),
+  location: z.string().nullable().optional(),
+  phoneNo: z.string().nullable().optional(),
+  avatar: z.string().nullable().optional(),
   id: z.string(),
-  code: z.string(),
+  code: z.string().nullable().optional(),
   active: z.boolean(),
-  createdAt: z.date(),
-  updatedAt: z.date(),
+  isOnboarded: z.boolean().optional(),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
   email: z.email(),
-  username: z.string().nullable(),
+  name: z.string().nullable().optional(),
+  username: z.string().nullable().optional(),
 });
 
 // --- Inferred Types ---

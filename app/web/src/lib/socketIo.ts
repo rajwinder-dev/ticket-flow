@@ -10,8 +10,12 @@ export function getSocket({
 }): Promise<Socket> {
   if (typeof window === 'undefined')
     throw new Error('Socket must run on client');
-  if (window.__socket && window.__socket.connected)
+  if (window.__socket) {
+    if (!window.__socket.connected) {
+      window.__socket.connect();
+    }
     return Promise.resolve(window.__socket);
+  }
   if (window.__socketPromise) return window.__socketPromise;
   window.__socketPromise = (async () => {
     const socket = io(apiUrl || window.location.origin, {

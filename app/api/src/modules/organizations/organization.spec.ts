@@ -237,7 +237,10 @@ describe('OrganizationService', () => {
   describe('getMembers', () => {
     it('maps membership records and returns pagination info', async () => {
       mockGetTenantClient.mockReturnValue({
-        membership: { findMany: mockTenantMembershipFindMany },
+        membership: {
+          findMany: mockTenantMembershipFindMany,
+          count: mockMembershipCount,
+        },
       });
       mockTenantMembershipFindMany.mockResolvedValue([
         {
@@ -263,7 +266,7 @@ describe('OrganizationService', () => {
       });
 
       expect(mockMembershipCount).toHaveBeenCalledWith({
-        where: { organizationId: 'org-1' },
+        where: { organizationId: 'org-1', isSystem: false },
       });
       expect(result.propagation).toEqual({ total: 1, limit: 10, offset: 0 });
       expect(result.data).toEqual([

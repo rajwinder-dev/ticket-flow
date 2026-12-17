@@ -205,7 +205,7 @@ describe('RoleService', () => {
         where: { id: 'role-1', organizationId, isSystem: false },
       });
       expect(mockLagActivity).toHaveBeenCalledWith(
-        expect.objectContaining({ event: 'role.update', entityId: 'role-1' }),
+        expect.objectContaining({ event: 'role.delete', entityId: 'role-1' }),
       );
     });
   });

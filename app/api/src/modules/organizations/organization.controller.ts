@@ -2,9 +2,11 @@ import {
   CreateOrganizationInput,
   createOrganizationResponse,
   memberSchemaResponse,
+  onboardingStatusSchema,
   organizationSchemaResponse,
   UpdateOrganizationInput,
 } from '@org/zod';
+import z from 'zod';
 import { APIFeatures } from '../../core/utils/apiFeatures.js';
 import { appError } from '../../core/utils/appError.js';
 import { catchAsync } from '../../core/utils/catchAsync.js';
@@ -64,13 +66,13 @@ export class OrganizationController {
     });
     response(res, data, 200, {
       otherFields: propagation,
-      schema: memberSchemaResponse,
+      schema: z.array(memberSchemaResponse),
     });
   });
   static getOnBoardingStatus = catchAsync(async (req, res, _next) => {
     const data = await OrganizationService.onboardingStatus(
       req.organization.id,
     );
-    response(res, data, 200, { schema: organizationSchemaResponse });
+    response(res, data, 200, { schema: onboardingStatusSchema });
   });
 }

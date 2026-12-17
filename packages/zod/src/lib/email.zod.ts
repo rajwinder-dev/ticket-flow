@@ -47,7 +47,7 @@ export const emailProviderSchema = z.object({
   id: z.uuid(),
   providerType: z.enum(["RESEND", "SMTP"]),
   fromEmail: z.email(),
-  domain: z.url(),
+  domain: z.string().min(1),
   priority: z.number(),
 });
 

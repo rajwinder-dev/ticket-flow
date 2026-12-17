@@ -6,7 +6,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { TicketStatus } from '@org/zod';
-import { useTicket } from '@org/core';
+import { useTicketMutations } from '@org/core';
 import { allowedTransitions } from '@org/constants';
 import { useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -26,7 +26,9 @@ export const TicketStatusCell = ({
   className,
 }: props) => {
   const { orgId } = useParams();
-  const { updateTicketStatus, isUpdatingTicketStatus } = useTicket({ orgId });
+  const { updateTicketStatus, isUpdatingTicketStatus } = useTicketMutations({
+    orgId,
+  });
   const nextStatus = allowedTransitions?.[ticket.status] || ['OPEN'];
   return (
     <Select

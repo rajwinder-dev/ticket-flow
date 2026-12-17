@@ -11,10 +11,31 @@ type ThemeContextType = {
 
 const GlobalContext = createContext<ThemeContextType | null>(null);
 
+const safeStorage = {
+  getItem(key: string): string | null {
+    try {
+      return typeof globalThis.localStorage?.getItem === "function"
+        ? globalThis.localStorage.getItem(key)
+        : null;
+    } catch {
+      return null;
+    }
+  },
+  setItem(key: string, value: string): void {
+    try {
+      if (typeof globalThis.localStorage?.setItem === "function") {
+        globalThis.localStorage.setItem(key, value);
+      }
+    } catch {
+      // ignore storage errors in restricted environments
+    }
+  },
+};
+
 export const GlobalProvider = ({ children }: { children: ReactNode }) => {
   const [orgId, setOrgId] = useState<string | undefined>(undefined);
   const [theme, setTheme] = useState<Theme>(() => {
-    return (localStorage.getItem("theme") as Theme) || "light";
+    return (safeStorage.getItem("theme") as Theme) || "light";
   });
 
   const toggleTheme = () => {
@@ -22,7 +43,7 @@ export const GlobalProvider = ({ children }: { children: ReactNode }) => {
   };
 
   useEffect(() => {
-    localStorage.setItem("theme", theme);
+    safeStorage.setItem("theme", theme);
     document.documentElement.classList.toggle("dark", theme === "dark");
   }, [theme]);
 

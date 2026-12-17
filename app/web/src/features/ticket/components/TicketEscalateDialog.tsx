@@ -31,9 +31,9 @@ type TicketData = {
   id: string;
   code: string;
   subject: string;
-  description?: string;
+  description?: string | null;
   priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
-  category: string;
+  category?: string | null;
 };
 interface TicketEscalateDialogProps {
   open: boolean;

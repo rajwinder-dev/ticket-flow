@@ -1,4 +1,4 @@
-import { createTicketInput, updateTicketInput } from '@org/zod';
+import { createTicketInput, updateTicketInput, validUuidParams } from '@org/zod';
 import { Router } from 'express';
 import { validationMiddleware } from '../../../core/middleware/validationMiddleware.js';
 import { authMiddleware } from '../../auth/auth.middleware.js';
@@ -36,6 +36,7 @@ TicketRouter.get(
 TicketRouter.get(
   '/:id',
   authMiddleware.verifyPermission('ticket', 'details'),
+  validationMiddleware(validUuidParams),
   TicketController.getTicketDetails,
 );
 export default TicketRouter;

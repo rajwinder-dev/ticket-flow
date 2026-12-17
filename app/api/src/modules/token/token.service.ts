@@ -36,6 +36,9 @@ export class TokenService {
           type: input.type,
           status: 'PENDING',
           email: input.email,
+          ...(input.organizationId
+            ? { organizationId: input.organizationId }
+            : {}),
         },
         data: {
           status: 'REVOKED',

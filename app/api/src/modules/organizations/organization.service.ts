@@ -165,9 +165,10 @@ export class OrganizationService {
         })),
       };
     });
-    const total = await prisma.membership.count({
+    const total = await tenantdb.membership.count({
       where: {
         organizationId,
+        isSystem: false,
         ...filterOptions.where,
       },
     });
@@ -186,7 +187,7 @@ export class OrganizationService {
       tenantDb.role.count({ where: { isSystem: false } }),
       tenantDb.queueGroup.count(),
       tenantDb.queue.count(),
-      tenantDb.token.count({ where: { type: 'INVITE_USER' } }),
+      tenantDb.token.count({ where: { type: 'INVITE_USER', organizationId } }),
       tenantDb.emailProvider.count(),
     ]);
     return {

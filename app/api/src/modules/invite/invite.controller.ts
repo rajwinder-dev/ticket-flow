@@ -6,7 +6,7 @@ import { InviteService } from './invite.service';
 class InviteControllerClass {
   sendInvite = catchAsync(async (req, res, _next) => {
     const { email, roleId } = req.body as InviteUserOrganizationInput;
-    await InviteService.inviteMember({
+    const result = await InviteService.inviteMember({
       actor: {
         userId: req.user.id,
         email: req.user.email,
@@ -19,7 +19,33 @@ class InviteControllerClass {
         roleId,
       },
     });
-    response(res, { message: 'Invite Sent successfully' });
+    response(res, { message: 'Invite Sent successfully', url: result.url });
+  });
+  getPendingInvites = catchAsync(async (req, res, _next) => {
+    const invites = await InviteService.getPendingInvites(req.organization.id);
+    response(res, invites, 200);
+  });
+  revokeInvite = catchAsync(async (req, res, _next) => {
+    const tokenId = req.params.id as string;
+    const result = await InviteService.revokeInvite(
+      req.organization.id,
+      tokenId,
+    );
+    response(res, result, 200);
+  });
+  resendInvite = catchAsync(async (req, res, _next) => {
+    const tokenId = req.params.id as string;
+    const result = await InviteService.resendInvite({
+      organizationId: req.organization.id,
+      tokenId,
+      actor: {
+        userId: req.user.id,
+        email: req.user.email,
+        username: req.user.username,
+        organizationName: req.organization.name,
+      },
+    });
+    response(res, { message: 'Invite resent successfully', url: result.url });
   });
   acceptInvite = catchAsync(async (req, res, _next) => {
     const token = req.params.token as string;

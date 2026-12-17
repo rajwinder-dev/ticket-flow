@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import type { CreateRoleInput, RoleSchema } from '@org/zod';
 import { Loader2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { PermissionEditor } from './PermissionEditor';
 import { totalPermCount, useRole } from '@org/core';
@@ -43,14 +43,25 @@ export function RoleFormDialog({
     register,
     handleSubmit,
     control,
+    reset,
     formState: { errors },
   } = useForm<CreateRoleInput>({
     defaultValues: {
-      name: initialRole?.name,
-      description: initialRole?.description,
+      name: initialRole?.name ?? '',
+      description: initialRole?.description ?? '',
       permissions: initialRole?.permissions ?? {},
     },
   });
+
+  useEffect(() => {
+    if (open) {
+      reset({
+        name: initialRole?.name ?? '',
+        description: initialRole?.description ?? '',
+        permissions: initialRole?.permissions ?? {},
+      });
+    }
+  }, [open, initialRole, reset]);
 
   const permissions = useWatch({ control, name: 'permissions' });
 

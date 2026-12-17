@@ -25,9 +25,8 @@ export function useOrgPrefetch() {
           staleTime: PREFETCH_STALE_TIME,
         });
         queryClient.prefetchQuery({
-          queryKey: ["ticket", "summary", { assignedTo: { assignedTo: null }, orgId }],
-
-          queryFn: () => ticketApi.getAll(),
+          queryKey: ["ticket", "summary", { orgId, assignedTo: undefined }],
+          queryFn: () => ticketApi.getSummary(),
           staleTime: PREFETCH_STALE_TIME,
         });
       } catch (error) {

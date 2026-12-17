@@ -60,7 +60,9 @@ export function AppHeader() {
       <div className="flex items-center justify-center gap-2">
         <NotificationPanel
           userId={data?.user.id}
-          onTicketClick={(ticketId) => navigate(`/${orgId}/tickets/${ticketId}`)}
+          onTicketClick={(ticketId) =>
+            orgId && navigate(`/org/${orgId}/ticket/${ticketId}`)
+          }
         />
         <Button variant="outline" size="icon" onClick={() => toggleTheme()}>
           {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}

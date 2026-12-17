@@ -20,6 +20,7 @@ const {
   mockTxUpdateManyAndReturn,
   mockTxUpdateMany,
   mockTxQueueAgentUpdate,
+  mockTxQueueAgentUpdateMany,
   mockTxTicketTransitionCreate,
 } = vi.hoisted(() => ({
   mockTicketFindUnique: vi.fn(),
@@ -34,6 +35,7 @@ const {
   mockTxUpdateManyAndReturn: vi.fn(),
   mockTxUpdateMany: vi.fn(),
   mockTxQueueAgentUpdate: vi.fn(),
+  mockTxQueueAgentUpdateMany: vi.fn(),
   mockTxTicketTransitionCreate: vi.fn(),
 }));
 
@@ -124,7 +126,10 @@ describe('TicketTransitionService', () => {
           updateMany: mockTxUpdateMany,
           findUnique: mockTxTicketFindUnique,
         },
-        queueAgent: { update: mockTxQueueAgentUpdate },
+        queueAgent: {
+          update: mockTxQueueAgentUpdate,
+          updateMany: mockTxQueueAgentUpdateMany,
+        },
         ticketTransition: { create: mockTxTicketTransitionCreate },
       }),
     );
@@ -157,14 +162,13 @@ describe('TicketTransitionService', () => {
         }),
       );
 
-      // CLOSED with queueId + assignedTo => decrement.
-      expect(mockTxQueueAgentUpdate).toHaveBeenCalledWith({
+      // CLOSED with queueId + assignedTo => safe decrement via updateMany.
+      expect(mockTxQueueAgentUpdateMany).toHaveBeenCalledWith({
         where: {
-          queueId_agentId_organizationId: {
-            organizationId: 'org_1',
-            agentId: 'agent_1',
-            queueId: 'queue_1',
-          },
+          organizationId: 'org_1',
+          agentId: 'agent_1',
+          queueId: 'queue_1',
+          ticketCount: { gt: 0 },
         },
         data: { ticketCount: { decrement: 1 } },
       });
@@ -216,7 +220,7 @@ describe('TicketTransitionService', () => {
         userId: 'user_1',
       });
 
-      expect(mockTxQueueAgentUpdate).toHaveBeenCalledWith(
+      expect(mockTxQueueAgentUpdateMany).toHaveBeenCalledWith(
         expect.objectContaining({ data: { ticketCount: { increment: 1 } } }),
       );
     });
@@ -239,7 +243,7 @@ describe('TicketTransitionService', () => {
         userId: 'user_1',
       });
 
-      expect(mockTxQueueAgentUpdate).not.toHaveBeenCalled();
+      expect(mockTxQueueAgentUpdateMany).not.toHaveBeenCalled();
     });
 
     it('throws 404 when the ticket does not exist', async () => {
@@ -388,11 +392,13 @@ describe('TicketTransitionService', () => {
     });
 
     it('notifies the assignee when present', async () => {
-      mockTicketFindUnique.mockResolvedValue({
+      mockTxTicketFindUnique.mockResolvedValue({
         priority: 'LOW',
         assignedTo: 'agent_1',
       });
-      mockTxUpdateMany.mockResolvedValue({ count: 1 });
+      mockTxUpdateManyAndReturn.mockResolvedValue([
+        { id: 'ticket_1', priority: 'HIGH' },
+      ]);
 
       await TicketTransitionService.updatePriority({
         ticketId: 'ticket_1',
@@ -412,7 +418,9 @@ describe('TicketTransitionService', () => {
         priority: 'LOW',
         assignedTo: null,
       });
-      mockTxUpdateMany.mockResolvedValue({ count: 1 });
+      mockTxUpdateManyAndReturn.mockResolvedValue([
+        { id: 'ticket_1', priority: 'HIGH' },
+      ]);
 
       await TicketTransitionService.updatePriority({
         ticketId: 'ticket_1',
@@ -574,26 +582,68 @@ describe('TicketTransitionService', () => {
 
   // ---------------------------------------------------------------------
   describe('assignTicket', () => {
-    it('throw Error when Agent not found in queue', async () => {
-      mockQueueAgentFindFirst.mockResolvedValue({
+    it('throws Error when Agent not found in queue', async () => {
+      mockTicketFindUnique.mockResolvedValue({
         queueId: 'queue_1',
-        agnetId: 'agent_9',
+        assignedTo: null,
       });
+      mockQueueAgentFindFirst.mockResolvedValue(null);
 
       await expect(
         TicketTransitionService.assignTicket({
           ticketId: 'ticket_1',
           organizationId: 'org_1',
-          assignId: 'agent_9', // brand-new agent, never assigned before
+          assignId: 'agent_9',
           targetType: 'AGENT',
           userId: 'user_1',
         }),
-      ).rejects.toThrow('Agent not found in queue');
+      ).rejects.toThrow('Queue not found');
 
       expect(mockedUpdateTicketMovement).not.toHaveBeenCalled();
     });
 
+    it('assigns an agent to a ticket using the ticket current queue when active there', async () => {
+      mockTicketFindUnique.mockResolvedValue({
+        queueId: 'queue_1',
+        assignedTo: 'agent_1',
+      });
+      mockQueueAgentFindFirst.mockResolvedValue({
+        queueId: 'queue_1',
+        agentId: 'agent_2',
+      });
+      mockedUpdateTicketMovement.mockResolvedValue({
+        currentTicket: { id: 'ticket_1', assignedTo: 'agent_1' },
+        updatedTicket: { id: 'ticket_1', code: 'TKT-1', assignedTo: 'agent_2' },
+      } as any);
+
+      const res = await TicketTransitionService.assignTicket({
+        ticketId: 'ticket_1',
+        organizationId: 'org_1',
+        assignId: 'agent_2',
+        targetType: 'AGENT',
+        userId: 'user_1',
+      });
+
+      expect(mockedUpdateTicketMovement).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ticketId: 'ticket_1',
+          nextAgentId: 'agent_2',
+          nextQueueId: 'queue_1',
+          action: 'ASSIGNED',
+        }),
+      );
+      expect(res).toEqual({
+        id: 'ticket_1',
+        code: 'TKT-1',
+        assignedTo: 'agent_2',
+      });
+    });
+
     it('throws 400 for an invalid targetType', async () => {
+      mockTicketFindUnique.mockResolvedValue({
+        queueId: 'queue_1',
+        assignedTo: null,
+      });
       await expect(
         TicketTransitionService.assignTicket({
           ticketId: 'ticket_1',
@@ -646,8 +696,18 @@ describe('TicketTransitionService', () => {
       );
 
       expect(result).toEqual({
-        currentQueue: { id: 'q1', name: 'Tier 1', order: 1 },
-        nextQueue: { id: 'q2', name: 'Tier 2', order: 2 },
+        currentQueue: {
+          id: 'q1',
+          name: 'Tier 1',
+          order: 1,
+          queueGroupId: 'group_1',
+        },
+        nextQueue: {
+          id: 'q2',
+          name: 'Tier 2',
+          order: 2,
+          queueGroupId: undefined,
+        },
         groupIdRequired: false,
       });
     });

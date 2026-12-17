@@ -30,7 +30,7 @@ const queueGroupApi = {
   },
   setDefault: async (id: string) => {
     const res = await api.patch({
-      path: `/queue-group/${id}/default"`,
+      path: `/queue-group/${id}/default`,
     });
     return res;
   },

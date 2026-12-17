@@ -3,7 +3,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton'; // Import shadcn skeleton
 import { Plus, Search } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import {
   Empty,
@@ -21,6 +21,16 @@ const OrganizationSection = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const { orgId } = useParams();
   const { organizations, isLoadingOrganizations } = useOrganizations({ orgId });
+  const filteredOrganizations = useMemo(() => {
+    const list = organizations?.data ?? [];
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter(
+      (org) =>
+        org.name?.toLowerCase().includes(q) ||
+        org.role?.toLowerCase().includes(q),
+    );
+  }, [organizations?.data, searchTerm]);
 
   return (
     <div className="mx-auto max-w-7xl space-y-8 p-4">
@@ -76,8 +86,12 @@ const OrganizationSection = () => {
             </Card>
           ))}
         </div>
+      ) : filteredOrganizations.length > 0 ? (
+        <OrganizationList organizations={filteredOrganizations} />
       ) : organizations && organizations.data.length > 0 ? (
-        <OrganizationList organizations={organizations?.data} />
+        <Card className="p-8 text-center text-sm text-muted-foreground">
+          No organizations match &ldquo;{searchTerm}&rdquo;.
+        </Card>
       ) : (
         <Card>
           <Empty className="w-full">

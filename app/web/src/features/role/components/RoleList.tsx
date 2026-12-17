@@ -3,21 +3,34 @@ import { Skeleton } from '@/components/ui/skeleton'; // Import shadcn skeleton
 import { RoleCard } from './RoleCard';
 import { Card } from '@/components/ui/card';
 import { useRole } from '@org/core';
+import { useMemo, useState } from 'react';
 import { useParams } from 'react-router';
 
 export function RoleList() {
   const { orgId } = useParams();
+  const [search, setSearch] = useState('');
   const { roles, isLoadingRoles } = useRole({ orgId });
+
+  const filteredRoles = useMemo(() => {
+    const list = roles?.data ?? [];
+    const q = search.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter(
+      (role) =>
+        role.name.toLowerCase().includes(q) ||
+        (role.description ?? '').toLowerCase().includes(q),
+    );
+  }, [roles?.data, search]);
 
   return (
     <div className="flex w-80 shrink-0 flex-col border-r">
       <div className="border-b px-4 py-3">
         <Input
           placeholder="Search roles…"
-          // value={search}
-          // onChange={(e) => onSearchChange(e.target.value)}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
           className="h-8 text-sm"
-          disabled={isLoadingRoles} // Prevent input interaction during loading state
+          disabled={isLoadingRoles}
         />
       </div>
 
@@ -42,12 +55,12 @@ export function RoleList() {
               </div>
             </Card>
           ))
-        ) : roles?.data.length === 0 ? (
+        ) : filteredRoles.length === 0 ? (
           <p className="text-muted-foreground py-8 text-center text-xs">
             No roles found
           </p>
         ) : (
-          roles?.data.map((role) => <RoleCard key={role.id} role={role} />)
+          filteredRoles.map((role) => <RoleCard key={role.id} role={role} />)
         )}
       </div>
     </div>

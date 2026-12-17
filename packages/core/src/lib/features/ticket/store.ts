@@ -13,6 +13,7 @@ type TicketType = {
   handleCloseTicketForm: () => void;
   handleOpenEscalateForm: (ticket: TicketSchema) => void;
   handlcloseEscalateForm: () => void;
+  reset: () => void;
 };
 export const useTicketStore = create<TicketType>()(
   devtools((set) => ({
@@ -34,5 +35,11 @@ export const useTicketStore = create<TicketType>()(
       }),
     handlcloseEscalateForm: () =>
       set({ escalateTicketForm: false, selectedTicket: null }),
+    reset: () =>
+      set({
+        editTicketForm: false,
+        escalateTicketForm: false,
+        selectedTicket: null,
+      }),
   })),
 );

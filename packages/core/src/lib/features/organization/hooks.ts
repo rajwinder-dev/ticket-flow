@@ -4,30 +4,32 @@ import type {
 } from '@org/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { orgApi } from './api.js';
-interface props {
-  orgId: string | undefined;
-}
-export const useOrganizations = ({ orgId }: props) => {
-  const queryClient = useQueryClient();
-  const { data: onboardSatus } = useQuery({
-    queryFn: orgApi.onboardStatus,
-    enabled: !!orgId,
-    queryKey: ['organization', 'onboarding-status', { orgId }],
-  });
-  // --- Queries ---
-  const { data: organizations, isLoading: isLoadingOrganizations } = useQuery({
+
+export const useOrganizationList = () =>
+  useQuery({
     queryFn: orgApi.getMine,
     queryKey: ['organizations'],
     retry: false,
   });
-  const { data: currentOrganization, isLoading: isLoadingCurrent } = useQuery({
+
+export const useCurrentOrganization = (orgId: string | undefined) =>
+  useQuery({
     queryFn: orgApi.getCurrent,
     queryKey: ['organization', { orgId }],
-    enabled: !!orgId,
+    enabled: Boolean(orgId),
     retry: false,
   });
 
-  // --- Mutations ---
+export const useOnboardingStatus = (orgId: string | undefined) =>
+  useQuery({
+    queryFn: orgApi.onboardStatus,
+    enabled: Boolean(orgId),
+    queryKey: ['organization', 'onboarding-status', { orgId }],
+  });
+
+export const useOrganizationMutations = () => {
+  const queryClient = useQueryClient();
+
   const { mutate: createOrg, isPending: isCreatingOrg } = useMutation({
     mutationFn: (data: CreateOrganizationInput) => orgApi.create(data),
     onSuccess: () => {
@@ -39,6 +41,7 @@ export const useOrganizations = ({ orgId }: props) => {
     mutationFn: (data: UpdateOrganizationInput) => orgApi.update(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['organizations'] });
+      queryClient.invalidateQueries({ queryKey: ['organization'] });
     },
   });
 
@@ -50,16 +53,32 @@ export const useOrganizations = ({ orgId }: props) => {
   });
 
   return {
-    organizations,
-    isLoadingOrganizations,
     createOrg,
     isCreatingOrg,
     updateOrg,
     isUpdatingOrg,
     deleteOrg,
     isDeletingOrg,
+  };
+};
+
+interface props {
+  orgId: string | undefined;
+}
+export const useOrganizations = ({ orgId }: props) => {
+  const { data: onboardSatus } = useOnboardingStatus(orgId);
+  const { data: organizations, isLoading: isLoadingOrganizations } =
+    useOrganizationList();
+  const { data: currentOrganization, isLoading: isLoadingCurrent } =
+    useCurrentOrganization(orgId);
+  const mutations = useOrganizationMutations();
+
+  return {
+    organizations,
+    isLoadingOrganizations,
     onboardSatus,
     currentOrganization,
     isLoadingCurrent,
+    ...mutations,
   };
 };

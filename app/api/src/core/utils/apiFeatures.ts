@@ -66,10 +66,11 @@ export class APIFeatures {
     });
   }
 
-  filter() {
+  filter(allowedFields?: readonly string[]) {
     const queryObj = { ...this.queryString };
     RESERVED_QUERY_KEYS.forEach((el) => delete queryObj[el]);
 
+    const allowedSet = allowedFields ? new Set(allowedFields) : null;
     const selectedFilters: Record<string, unknown> = {};
 
     for (const [rawKey, rawValueRaw] of Object.entries(queryObj)) {
@@ -79,6 +80,7 @@ export class APIFeatures {
       const field = match[1];
       const operator = match[3];
       if (!isSafeKey(field)) continue;
+      if (allowedSet && !allowedSet.has(field)) continue;
 
       const rawValue = firstValue(rawValueRaw);
       let value: unknown = rawValue;
@@ -132,12 +134,17 @@ export class APIFeatures {
     return this;
   }
 
-  sort() {
+  sort(allowedFields?: readonly string[]) {
     const sortby = firstValue(this.queryString.sortby);
     const sortOrder = firstValue(this.queryString.sortOrder);
     const order: SortOrder = sortOrder === 'asc' ? 'asc' : 'desc';
 
-    if (sortby && typeof sortby === 'string' && isSafeKey(sortby)) {
+    if (
+      sortby &&
+      typeof sortby === 'string' &&
+      isSafeKey(sortby) &&
+      (!allowedFields || allowedFields.includes(sortby))
+    ) {
       this.filterOptions = {
         ...this.filterOptions,
         orderBy: { [sortby]: order },
@@ -174,7 +181,7 @@ export class APIFeatures {
     return this;
   }
 
-  search() {
+  search(allowedFields?: readonly string[]) {
     const searchBy = normalize(firstValue(this.queryString.searchBy));
     const search = normalize(firstValue(this.queryString.search));
 
@@ -182,7 +189,8 @@ export class APIFeatures {
       searchBy &&
       search &&
       typeof searchBy === 'string' &&
-      isSafeKey(searchBy)
+      isSafeKey(searchBy) &&
+      (!allowedFields || allowedFields.includes(searchBy))
     ) {
       this.filterOptions = {
         ...this.filterOptions,

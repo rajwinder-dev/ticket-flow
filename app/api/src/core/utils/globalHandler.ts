@@ -7,6 +7,17 @@ import { logger } from './logger.js';
 export const globalHandler: ErrorRequestHandler = (error, req, res, _next) => {
   if (devMode || process.env.DEBUG) log.data(error.message, error);
 
+  if (
+    (error instanceof SyntaxError && 'body' in error) ||
+    error.type === 'entity.parse.failed'
+  ) {
+    error = new appError(
+      'Malformed JSON in request body.',
+      400,
+      'INVALID_JSON',
+    );
+  }
+
   if (error.name === 'PrismaClientValidationError') {
     error = new appError(
       'Invalid Input , please check your query',
@@ -63,10 +74,12 @@ export const globalHandler: ErrorRequestHandler = (error, req, res, _next) => {
   );
 
   const finalResponse = {
+    success: false,
     status: error.status || 'error',
     message: error.code ? error.message : 'Internal Server error',
-    code: error.code,
+    code: error.code || 'INTERNAL_ERROR',
     data: error.data,
+    errors: error.data,
     timeStamp: new Date(),
   };
   res.status(error.statusCode || 500).json(finalResponse);

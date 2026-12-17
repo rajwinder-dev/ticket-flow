@@ -1,9 +1,15 @@
 import PageHeader from "@/components/PageHeader";
 import { Pagination } from "@/components/Pagination";
 import QueryBoundary from "@/components/QueryError";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton"; // Import shadcn skeleton
 import {
   Table,
@@ -14,7 +20,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useDebounceValue } from "@/hooks/useDebounce";
-import { Filter, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { useState } from "react";
 import ActivityMatrices from "./ActivityMatrices";
 import { ActivityRow } from "./ActivityRow";
@@ -27,17 +33,21 @@ const ActivityPage = () => {
     offset: 0,
   });
   const [search, setSearch] = useState<string | undefined>();
+  const [entityType, setEntityType] = useState<string>("ALL");
   const searchItem = useDebounceValue(search);
-  const {orgId} = useParams()
+  const { orgId } = useParams();
   const { activity, isLoadingActivity, activityError } = useActivity({
     filterOptions: {
       ...pagination,
+      filter: {
+        ...(entityType !== "ALL" ? { entityType } : {}),
+      },
       search: {
         searchBy: "event",
         search: searchItem,
       },
     },
-    orgId
+    orgId,
   });
 
   return (
@@ -63,10 +73,25 @@ const ActivityPage = () => {
               disabled={isLoadingActivity} // Prevents interaction glitches during layout refreshes
             />
           </div>
-          <Button variant="outline" size="sm" className="h-9 gap-1.5" disabled={isLoadingActivity}>
-            <Filter className="h-3.5 w-3.5" />
-            Filter
-          </Button>
+          <Select
+            value={entityType}
+            onValueChange={(value) => {
+              setEntityType(value);
+              setPagination((prev) => ({ ...prev, offset: 0 }));
+            }}
+            disabled={isLoadingActivity}
+          >
+            <SelectTrigger className="h-9 w-36 text-sm">
+              <SelectValue placeholder="All entities" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All entities</SelectItem>
+              <SelectItem value="TICKET">Tickets</SelectItem>
+              <SelectItem value="ORGANIZATION">Organization</SelectItem>
+              <SelectItem value="ROLE">Roles</SelectItem>
+              <SelectItem value="USER">Users</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
       </div>
 

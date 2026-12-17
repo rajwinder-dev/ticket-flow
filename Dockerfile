@@ -22,14 +22,12 @@ ENV DIRECT_URL=postgresql://postgres:postgres@postgres:5433/postgres
 
 
 # Nx cache speeds up repeat builds across layers/CI
-RUN pnpm --filter database run generate
+RUN pnpm --filter @org/database run generate
 
+RUN pnpm run build
 
-RUN pnpm run build 
-
-RUN pnpm deploy --filter=api --prod /prod/api
-RUN pnpm deploy --filter=web --prod /prod/web
-RUN pnpm deploy --filter=email-worker --prod /prod/email-worker
+RUN pnpm deploy --filter=@org/api --prod /prod/api
+RUN pnpm deploy --filter=@org/email-worker --prod /prod/email-worker
 
 RUN mkdir -p /prod/api/prisma \
   && cp -r packages/database/prisma/* /prod/api/prisma/

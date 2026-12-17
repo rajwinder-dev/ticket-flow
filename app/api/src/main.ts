@@ -23,7 +23,8 @@ export const server = http.createServer(app);
 
 export const io = new Server(server, {
   cors: {
-    origin: env.betterAuthUrl,
+    origin:
+      env.allowedOrigins.length > 0 ? env.allowedOrigins : env.frontendUrl,
     credentials: true,
   },
 });
@@ -33,7 +34,11 @@ io.use(authMiddleware.SocketAuth);
 
 
 io.on('connection', (socket) => {
-  const { userId } = socket.handshake.auth;
+  const userId = socket.user?.id;
+  if (!userId) {
+    socket.disconnect(true);
+    return;
+  }
 
   socket.join(`user:${userId}`);
   socket.currentOrg = undefined;

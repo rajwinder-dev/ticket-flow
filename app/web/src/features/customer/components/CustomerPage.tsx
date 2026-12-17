@@ -27,8 +27,12 @@ const CustomerPage = () => {
     offset: 0,
   });
   const searchItem = useDebounceValue(search);
+  const customerFilterOptions = {
+    search: { searchBy: "email", search: searchItem },
+    ...pagination,
+  };
   const { customers } = useCustomer({
-    filterOptions: { search: { search: searchItem }, ...pagination },
+    filterOptions: customerFilterOptions,
     orgId
   });
   return (
@@ -47,7 +51,7 @@ const CustomerPage = () => {
             <DialogHeader>
               <DialogTitle>Create a customer </DialogTitle>
               <DialogDescription>
-                Invite new members to your organization by entering their email address.
+                Add a new customer to your organization.
               </DialogDescription>
               <CreateCustomerFrom  setOpen={setOpenCustomerForm}/>
             </DialogHeader>
@@ -70,7 +74,7 @@ const CustomerPage = () => {
           }}
         />
       </div>
-      <CustomerTable />
+      <CustomerTable filterOptions={customerFilterOptions} />
       {customers?.data && (
         <Pagination
           limit={customers.limit}

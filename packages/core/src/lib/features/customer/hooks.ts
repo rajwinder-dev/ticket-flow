@@ -11,6 +11,7 @@ export const useCustomer = ({ filterOptions, orgId }: props) => {
   const { data: customers, isLoading: isLoadingCustomers } = useQuery({
     queryFn: () => customerApi.getAll(filterOptions),
     queryKey: ['customer', { orgId }, filterOptions],
+    enabled: !!orgId,
   });
   const { mutate: createCustomer, isPending: isCreatingCustomer } = useMutation(
     {

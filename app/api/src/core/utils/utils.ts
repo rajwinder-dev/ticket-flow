@@ -42,10 +42,10 @@ export function deleteUploadedFilesLocal(filePaths: string[]) {
     });
   });
 }
-const nanoid = customAlphabet("1234567890ABCEDFGHIJKLMNOPQURSTUVWXYZ", 6)
+const nanoid = customAlphabet("1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZ", 6);
 
-export function readableId(preFlex:string) {
-  return ` ${preFlex}-${nanoid()}`
+export function readableId(prefix: string) {
+  return `${prefix}-${nanoid()}`;
 }
 export const deepNormalize = (obj: any, excludeFields: string[] = []): any => {
   if (obj === null || typeof obj !== 'object') {

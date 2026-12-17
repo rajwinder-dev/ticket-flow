@@ -4,15 +4,15 @@ import { CreateGroupDialog } from "./groups/CreateQueueGroup";
 import { GroupSidebar } from "./groups/GroupSidebar";
 import { QueuePanel } from "./queue/QueuePanel";
 import { QueuePageHeader } from "./QueuepageHeader";
-import { useGroups } from "@org/core";
+import { useQueueGroupStore } from "@org/core";
 
 export default function QueuePage() {
-  const { selectedGroup } = useGroups();
+  const { selectedId } = useQueueGroupStore();
   const [showCreateGroup, setShowCreateGroup] = useState(false);
   const [showCreateQueue, setShowCreateQueue] = useState(false);
 
   return (
-    <div >
+    <div>
       <QueuePageHeader />
       <div className="bg-muted/40 flex overflow-hidden">
         <GroupSidebar onCreateGroup={() => setShowCreateGroup(true)} />
@@ -20,7 +20,7 @@ export default function QueuePage() {
           <QueuePanel onAddQueue={() => setShowCreateQueue(true)} />
         </div>
         <CreateGroupDialog open={showCreateGroup} onClose={() => setShowCreateGroup(false)} />
-        {selectedGroup && (
+        {selectedId && (
           <CreateQueueDialog open={showCreateQueue} onClose={() => setShowCreateQueue(false)} />
         )}
       </div>

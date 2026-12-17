@@ -15,7 +15,7 @@ export class roleController {
     response(res, data, 201);
   });
   static getRoleDetails = catchAsync(async (req, res, _next) => {
-    const id = req.user.id as string;
+    const id = req.params.id as string;
     const tenantdb = getTenantClient(req.organization.id);
     const data = await tenantdb.role.findUnique({
       where: { id },

@@ -16,6 +16,7 @@ import {
   updateOrganizationInput,
   type UpdateOrganizationInput,
 } from '@org/zod';
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -28,16 +29,28 @@ const OrganizationForm = () => {
   const {
     register,
     handleSubmit,
+    reset,
     formState: { errors, dirtyFields },
   } = useForm({
     resolver: zodResolver(updateOrganizationInput.bodySchema),
     defaultValues: {
-      name: currentOrganization?.data.name,
+      name: currentOrganization?.data.name ?? '',
       slug: currentOrganization?.data.slug || undefined,
       description: currentOrganization?.data.description || undefined,
       logo: currentOrganization?.data.logo || undefined,
     },
   });
+
+  useEffect(() => {
+    if (currentOrganization?.data) {
+      reset({
+        name: currentOrganization.data.name,
+        slug: currentOrganization.data.slug || undefined,
+        description: currentOrganization.data.description || undefined,
+        logo: currentOrganization.data.logo || undefined,
+      });
+    }
+  }, [currentOrganization?.data, reset]);
 
   const isDirty = Object.keys(dirtyFields).length === 0;
   const onSubmit = async (data: UpdateOrganizationInput) =>

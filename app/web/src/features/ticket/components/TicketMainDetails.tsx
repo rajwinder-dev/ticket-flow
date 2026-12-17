@@ -7,11 +7,21 @@ import {
 } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useTicket, formatDateTime } from '@org/core';
+import { useTicket, useMember, formatDateTime } from '@org/core';
 import { useParams } from 'react-router';
 import { TicketStatusCell } from './TicketStatusCell';
 import { TicketPriorityCell } from './TicketPriorityCell';
-import { Badge, CheckCircle2, Sparkles } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { CheckCircle2, Sparkles } from 'lucide-react';
+import DOMPurify from 'dompurify';
+import { useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 
@@ -22,12 +32,44 @@ const TicketMainDetails = () => {
     isLoadingTicketDetails,
     generateTicketSummary,
     isGeneratingTicketSummary,
+    assignTicket,
+    isAssigningTicket,
   } = useTicket({
     orgId,
     ticketId,
   });
+  const { members } = useMember({
+    orgId,
+    filterOptions: { limit: 100, offset: 0 },
+  });
+  const assignableAgents = useMemo(
+    () => (members?.data ?? []).filter((m) => m.queues && m.queues.length > 0),
+    [members?.data],
+  );
+
+  const handleAssignAgent = (agentUserId: string) => {
+    if (!ticketId || agentUserId === ticketDetails?.data.assignedTo) return;
+    assignTicket(
+      {
+        ticketId,
+        data: { assignId: agentUserId, targetType: 'AGENT' },
+      },
+      {
+        onSuccess: () => {
+          toast.success('Ticket reassigned successfully');
+        },
+        onError: (error) => {
+          toast.error(error.message || 'Failed to assign ticket');
+        },
+      },
+    );
+  };
 
   const hasSummary = Boolean(ticketDetails?.data.summary);
+  const safeDescription = useMemo(
+    () => DOMPurify.sanitize(ticketDetails?.data.description ?? ''),
+    [ticketDetails?.data.description],
+  );
 
   const handleGenerateSummary = async () => {
     if (!ticketId) return;
@@ -130,7 +172,7 @@ const TicketMainDetails = () => {
             {ticketDetails?.data.description ? (
               <div
                 dangerouslySetInnerHTML={{
-                  __html: ticketDetails?.data.description,
+                  __html: safeDescription,
                 }}
               />
             ) : (
@@ -158,9 +200,30 @@ const TicketMainDetails = () => {
 
           {/* Assignee Field */}
           <div>
-            <p className="text-muted-foreground">Assignee</p>
+            <p className="text-muted-foreground mb-1">Assignee</p>
             {isLoadingTicketDetails ? (
-              <Skeleton className="mt-1 h-4 w-24" />
+              <Skeleton className="mt-1 h-9 w-full" />
+            ) : assignableAgents.length > 0 ? (
+              <Select
+                value={ticketDetails?.data.assignedTo ?? undefined}
+                onValueChange={handleAssignAgent}
+                disabled={isAssigningTicket}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue
+                    placeholder={
+                      ticketDetails?.data.assignedToUser?.name ?? 'Unassigned'
+                    }
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  {assignableAgents.map((agent) => (
+                    <SelectItem key={agent.userId} value={agent.userId}>
+                      {agent.name ?? agent.email}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             ) : (
               <p className="font-medium">
                 {ticketDetails?.data.assignedToUser?.name ?? 'Unassigned'}

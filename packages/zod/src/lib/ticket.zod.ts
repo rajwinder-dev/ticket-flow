@@ -100,18 +100,18 @@ export const ticketSchemaResponse = z.object({
   id: z.uuid(),
   code: z.string().trim().min(1),
   subject: z.string().min(1),
-  category: z.string(),
-  description: z.string().optional(),
+  category: z.string().nullable().optional(),
+  description: z.string().nullable().optional(),
   status: z.enum(ticketStatus),
   priority: z.enum(ticketPriority),
   active: z.boolean(),
-  createdAt: z.date(),
-  updatedAt: z.date(),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
   organizationId: z.uuid(),
-  queueId: z.uuid(),
-  customerId: z.uuid(),
-  assignedTo: z.uuid(),
-  assignedBy: z.uuid().nullable(),
+  queueId: z.uuid().nullable(),
+  customerId: z.uuid().nullable(),
+  assignedTo: z.uuid().nullable(),
+  assignedBy: z.uuid().nullable().optional(),
   assignedToUser: AssignedToUserSchema,
   queue: z.object({ name: z.string() }).nullable(),
   version: z.number(),
@@ -134,17 +134,19 @@ export const ticketDetailsSchema = z.object({
   code: z.string(),
   subject: z.string(),
   status: z.enum(ticketStatus),
-  description: z.string(),
+  description: z.string().nullable().optional(),
   priority: z.enum(ticketPriority),
-  category: z.string(),
-  summary: z.string(),
-  keywords: z.array(z.string()),
-  sentiment: z.string(),
-  confidence: z.number(),
-  language: z.string(),
+  category: z.string().nullable().optional(),
+  summary: z.string().nullable().optional(),
+  keywords: z.array(z.string()).nullable().optional(),
+  sentiment: z.string().nullable().optional(),
+  confidence: z.number().nullable().optional(),
+  language: z.string().nullable().optional(),
+  assignedTo: z.uuid().nullable().optional(),
+  queueId: z.uuid().nullable().optional(),
   version: z.number(),
-  createdAt: z.date(),
-  updatedAt: z.date(),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
   assignedToUser: z
     .object({
       email: z.email(),
@@ -167,55 +169,67 @@ export const ticketDetailsSchema = z.object({
 export const commentSchemaResponse = z.object({
   id: z.uuid(),
   comment: z.string(), // keep as-is; includes possible "\n"
-  createdAt: z.date(),
-  author: z.object({
-    name: z.string(),
-    email: z.email(),
-  }),
+  isInternal: z.boolean().optional(),
+  createdAt: z.coerce.date(),
+  author: z
+    .object({
+      name: z.string(),
+      email: z.email(),
+    })
+    .nullable(),
 });
 // Assuming these are your imported Prisma Enums
 export const ticketTranslationSchema = z.object({
-  createdAt: z.date(),
+  createdAt: z.coerce.date(),
   action: z.enum(Object.values(ticketActions)),
-  fromPriority: z.enum(ticketPriority).nullable(),
-  toPriority: z.enum(ticketPriority).nullable(),
-  fromStatus: z.enum(ticketStatus).nullable(),
-  toStatus: z.enum(ticketStatus).nullable(),
-  escalationReason: z.string().nullable(),
-  note: z.string().nullable(),
+  fromPriority: z.enum(ticketPriority).nullable().optional(),
+  toPriority: z.enum(ticketPriority).nullable().optional(),
+  fromStatus: z.enum(ticketStatus).nullable().optional(),
+  toStatus: z.enum(ticketStatus).nullable().optional(),
+  escalationReason: z.string().nullable().optional(),
+  note: z.string().nullable().optional(),
   fromQueue: z
     .object({
       name: z.string().nullable(),
     })
-    .nullable(),
+    .nullable()
+    .optional(),
   toQueue: z
     .object({
       name: z.string().nullable(),
     })
-    .nullable(),
+    .nullable()
+    .optional(),
   fromAgent: z
     .object({
       name: z.string().nullable(),
     })
-    .nullable(),
+    .nullable()
+    .optional(),
   toAgent: z
     .object({
       name: z.string().nullable(),
     })
-    .nullable(),
+    .nullable()
+    .optional(),
   fromGroup: z
     .object({
       name: z.string().nullable(),
     })
-    .nullable(),
+    .nullable()
+    .optional(),
   toGroup: z
     .object({
       name: z.string().nullable(),
     })
-    .nullable(),
-  changedBy: z.object({
-    name: z.string().nullable(),
-  }),
+    .nullable()
+    .optional(),
+  changedBy: z
+    .object({
+      name: z.string().nullable(),
+    })
+    .nullable()
+    .optional(),
 });
 
 // Infer the TypeScript type from the schema

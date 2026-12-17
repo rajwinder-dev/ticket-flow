@@ -1,5 +1,5 @@
 import { Search } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 // Shadcn/UI Components
@@ -45,6 +45,18 @@ export function QueueTicketTable({
 
   // Consolidate loading states to prevent layout mismatching
   const isLoading = isParentLoading || isLoadingTicketData;
+
+  const filteredTickets = useMemo(() => {
+    const list = ticketData?.data ?? [];
+    const q = ticketSearch.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter(
+      (t) =>
+        t.subject.toLowerCase().includes(q) ||
+        t.code.toLowerCase().includes(q) ||
+        (t.description ?? '').toLowerCase().includes(q),
+    );
+  }, [ticketData?.data, ticketSearch]);
 
   return (
     <div className="flex w-[58%] flex-col overflow-hidden">
@@ -125,7 +137,7 @@ export function QueueTicketTable({
                     </TableCell>
                   </TableRow>
                 ))
-              ) : ticketData?.data?.length === 0 ? (
+              ) : filteredTickets.length === 0 ? (
                 <TableRow>
                   <TableCell
                     colSpan={5}
@@ -135,7 +147,7 @@ export function QueueTicketTable({
                   </TableCell>
                 </TableRow>
               ) : (
-                ticketData?.data.map((ticket) => (
+                filteredTickets.map((ticket) => (
                   <TableRow
                     key={ticket.id}
                     className="hover:bg-muted/50 cursor-pointer"
@@ -151,10 +163,9 @@ export function QueueTicketTable({
                         {ticket.subject}
                       </p>
                       <p className="text-muted-foreground font-mono text-[11px]">
-                        {ticket.description?.slice(0, 40) +
-                          (ticket.description && ticket.description?.length > 80
-                            ? '...'
-                            : '')}
+                        {ticket.description
+                          ? `${ticket.description.slice(0, 40)}${ticket.description.length > 40 ? '...' : ''}`
+                          : 'No description'}
                       </p>
                     </TableCell>
                     <TableCell>

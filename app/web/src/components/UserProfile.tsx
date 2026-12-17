@@ -11,32 +11,48 @@ import { authClient } from '@/lib/auth-client';
 import { disconnectSocket } from '@/lib/socketIo';
 import { LogoutIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 
-import { useNotification } from '@org/core';
+import {
+  useMembersStore,
+  useNotification,
+  useQueueGroupStore,
+  useRoleStore,
+  useTicketStore,
+} from '@org/core';
 export function UserProfile() {
   const { data: session } = authClient.useSession();
   useNotification({ userId: session?.user.id });
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const handlerLogout = async () =>
     await authClient.signOut({
       fetchOptions: {
         onSuccess: () => {
-          navigate('/');
           disconnectSocket();
+          queryClient.clear();
+          useQueueGroupStore.getState().reset();
+          useRoleStore.getState().reset();
+          useTicketStore.getState().reset();
+          useMembersStore.getState().clear();
+          useMembersStore.getState().clearInvite();
+          navigate('/login');
         },
       },
     });
+  const avatarSrc = session?.user.avatar || undefined;
+  const userInitial = session?.user.name?.[0]?.toUpperCase() || 'U';
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className="hover:bg-secondary flex gap-2 rounded-md p-2">
         <Avatar className="h-8 w-8 rounded-lg">
           <AvatarImage
-            src={`${session?.user.avatar}`}
-            alt={`${session?.user.name} Profile picture`}
+            src={avatarSrc}
+            alt={`${session?.user.name ?? 'User'} Profile picture`}
           />
           <AvatarFallback className="rounded-lg uppercase">
-            {session?.user.name[0] || 'P'}
+            {userInitial}
           </AvatarFallback>
         </Avatar>
         <div className="grid flex-1 text-left text-sm leading-tight">
@@ -57,11 +73,11 @@ export function UserProfile() {
           <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
             <Avatar className="h-8 w-8 rounded-lg">
               <AvatarImage
-                src={`${session?.user.avatar}`}
-                alt={`${session?.user.name} Profile picture`}
+                src={avatarSrc}
+                alt={`${session?.user.name ?? 'User'} Profile picture`}
               />
               <AvatarFallback className="rounded-lg">
-                {session?.user.name[0] || 'P'}
+                {userInitial}
               </AvatarFallback>
             </Avatar>
             <div className="grid flex-1 text-left text-sm leading-tight">

@@ -2,6 +2,17 @@
   "name": "@org/web",
   "version": "0.0.1",
   "private": true,
+  "nx": {
+    "targets": {
+      "test": {
+        "executor": "nx:run-commands",
+        "options": {
+          "cwd": "app/web",
+          "command": "vitest run"
+        }
+      }
+    }
+  },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
     "@better-auth/infra": "^0.2.7",
@@ -28,6 +39,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
+    "dompurify": "^3.5.1",
     "immer": "^11.1.4",
     "jwt-decode": "^4.0.0",
     "lucide-react": "^1.7.0",
@@ -60,6 +72,7 @@
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",
+    "@types/dompurify": "^3.2.0",
     "@types/react": "^19.2.16",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react-swc": "^4.3.0",

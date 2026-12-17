@@ -11,6 +11,7 @@ export const recentTicketSchema = z.object({
     .object({
       name: z.string().nullable(),
     })
+    .nullable()
     .optional(),
 });
 export const statusCountsSchema = z.object({
@@ -20,6 +21,7 @@ export const statusCountsSchema = z.object({
   CLOSED: z.number().int().min(0),
   ON_HOLD: z.number().int().min(0),
   REOPENED: z.number().int().min(0),
+  ESCALATED: z.number().int().min(0),
   TOTAL: z.number().int().min(0),
 });
 

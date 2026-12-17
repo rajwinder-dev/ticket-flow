@@ -42,15 +42,17 @@ export class EmailController {
     await EmailService.deleteEmailProvider(id, organizationId);
     response(res, null, 204);
   });
-  static testEmail = catchAsync(async (_req, res, _next) => {
+  static testEmail = catchAsync(async (req, res, _next) => {
+    const recipient = (req.body?.to as string | undefined) || req.user.email;
     await EmailService.queueEmail({
-      to: 'test@gmail.com',
-      subject: 'this is test email',
+      organizationId: req.organization.id,
+      to: recipient,
+      subject: 'TicketFlow Email Provider Test',
       template: 'welcome',
-      data: { userFirstName: 'rajwinder' },
-      isSystemEmail: true,
+      data: { userFirstName: req.user.username || 'User' },
+      isSystemEmail: false,
     });
 
-    response(res, { data: 'email sent success' }, 200);
+    response(res, { message: `Test email queued for ${recipient}` }, 200);
   });
 }

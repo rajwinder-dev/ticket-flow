@@ -9,7 +9,7 @@ import { Socket } from 'socket.io-client';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { authClient } from '@/lib/auth-client';
-import { getSocket } from '@/lib/socketIo';
+import { disconnectSocket, getSocket } from '@/lib/socketIo';
 
 type SocketContextValue = {
   socket: Socket | null;
@@ -25,35 +25,47 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   const [socket, setSocket] = useState<Socket | null>(null);
   const [connected, setConnected] = useState(false);
 
-  useEffect(() => {
-    if (!data) return;
+  const userId = data?.user.id;
+  const sessionToken = data?.session.token;
 
-    let instance: Socket;
+  useEffect(() => {
+    if (!userId || !sessionToken) {
+      disconnectSocket();
+      setSocket(null);
+      setConnected(false);
+      return;
+    }
+
+    let cancelled = false;
+    let cleanup: (() => void) | undefined;
 
     const setup = async () => {
-      instance = await getSocket({
-        userId: data.user.id,
-        token: data.session.token,
-        apiUrl: import.meta.env.VITE_API_URL,
+      const instance = await getSocket({
+        userId,
+        token: sessionToken,
+        apiUrl: import.meta.env.VITE_SOCKET_URL || import.meta.env.VITE_API_URL,
       });
 
+      if (cancelled) return;
+
       setSocket(instance);
+      setConnected(instance.connected);
 
       const onConnect = () => setConnected(true);
       const onDisconnect = () => setConnected(false);
 
       const onEvent = (payload: any) => {
-        switch (payload.type) {
+        switch (payload?.type) {
           case 'invalidate':
-            payload.keys.forEach((key: string[] | string) => {
-              if (typeof key === 'string') {
-                queryClient.invalidateQueries({ queryKey: [key] });
-              } else if (Array.isArray(key)) {
-                queryClient.invalidateQueries({ queryKey: key });
-              } else {
-                console.error('Invalid invalidate payload');
-              }
-            });
+            if (Array.isArray(payload.keys)) {
+              payload.keys.forEach((key: string[] | string) => {
+                if (typeof key === 'string') {
+                  queryClient.invalidateQueries({ queryKey: [key] });
+                } else if (Array.isArray(key)) {
+                  queryClient.invalidateQueries({ queryKey: key });
+                }
+              });
+            }
             break;
         }
       };
@@ -62,23 +74,20 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       instance.on('disconnect', onDisconnect);
       instance.on('event', onEvent);
 
-      return () => {
+      cleanup = () => {
         instance.off('connect', onConnect);
         instance.off('disconnect', onDisconnect);
         instance.off('event', onEvent);
       };
     };
 
-    let cleanup: (() => void) | undefined;
-
-    setup().then((fn) => {
-      cleanup = fn;
-    });
+    setup();
 
     return () => {
+      cancelled = true;
       cleanup?.();
     };
-  }, [data, queryClient]);
+  }, [userId, sessionToken, queryClient]);
 
   return (
     <SocketContext.Provider

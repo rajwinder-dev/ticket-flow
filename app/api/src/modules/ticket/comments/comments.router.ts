@@ -14,7 +14,7 @@ TicketCommentsRouter.post(
 );
 TicketCommentsRouter.get(
   '/:id/comment',
-  authMiddleware.verifyPermission('comment', 'create'),
+  authMiddleware.verifyPermission('ticket', 'details'),
   TicketCommentsController.getTicketComments,
 );
 

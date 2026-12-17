@@ -2,6 +2,13 @@ name: CI Pipeline
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "packages/**"
+      - "package.json"
+      - ".github/**"
   push:
     branches: [main]
     paths:
@@ -9,6 +16,7 @@ on:
       - "packages/**"
       - "package.json"
       - ".github/**"
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -24,23 +32,33 @@ jobs:
     services:
       postgres:
         image: postgres:16
-
         env:
           POSTGRES_USER: testuser
           POSTGRES_PASSWORD: testpass
           POSTGRES_DB: testdb
-
         ports:
           - 5488:5432
-
         options: >-
           --health-cmd="pg_isready -U testuser -d testdb" --health-interval=10s
+          --health-timeout=5s --health-retries=5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping" --health-interval=10s
           --health-timeout=5s --health-retries=5
 
     env:
       DIRECT_URL: postgres://testuser:testpass@localhost:5488/testdb
       DATABASE_URL: postgres://dev_app_user:dev_password@localhost:5488/testdb
+      REDIS_HOST: localhost
+      REDIS_PORT: 6379
       NODE_ENV: test
+      BETTER_AUTH_URL: http://localhost:3000
+      FRONTEND_URL: http://localhost:4200
+      BETTER_AUTH_SECRET: ci-test-better-auth-secret-minimum-32-chars
       ENCRYPTION_KEY: 125ccd8a2a116a559e3c8c8fa80bf573c2f37c0cc0dbc8e7c2019beee7f75a6e
       ACCESS_SECRET: 125ccd8a2a116a559e3c8c8fa80bf573c2f37c0cc0dbc8e7c2019beee7f75a6e
       REFRESH_SECRET: 125ccd8a2a116a559e3c8c8fa80bf573c2f37c0cc0dbc8e7c2019beee7f75a6e
@@ -64,7 +82,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Generate Prisma Client
-        run: pnpm nx run database:generate
+        run: pnpm exec nx run @org/database:generate
 
       - name: Run typecheck
         run: pnpm run typecheck
@@ -73,10 +91,10 @@ jobs:
         run: pnpm run build
 
       - name: Run migrations
-        run: pnpm nx run database:migrate
+        run: pnpm exec nx run @org/database:deploy
 
-      - name: setup dev role
-        run: pnpm nx run database:setup-role # temp turn of tests
+      - name: Setup runtime RLS role
+        run: pnpm exec nx run @org/database:setup-role
 
       - name: Run all tests
-        run: pnpm  run test
+        run: pnpm run test

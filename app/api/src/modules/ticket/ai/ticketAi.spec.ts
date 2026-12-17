@@ -48,11 +48,12 @@ describe('TicketAiService', () => {
 
       expect(mockedGetTenantClient).toHaveBeenCalledWith('org_1');
       expect(mockFindMany).toHaveBeenCalledWith({
+        where: { organizationId: 'org_1', active: true },
         select: { id: true, name: true },
       });
       expect(mockedGenerateGeminiResponse).toHaveBeenCalledWith(
         expect.objectContaining({
-          query: 'Identify the data and return response',
+          query: expect.any(String),
           options: expect.objectContaining({
             groups: mockGroups,
             priority: Object.values(priority),

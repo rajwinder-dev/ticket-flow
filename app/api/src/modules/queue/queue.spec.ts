@@ -11,6 +11,8 @@ const {
   mockTicketCount,
   mockQueueAgentCount,
   mockQueueAgentFindMany,
+  mockQueueAgentCreateMany,
+  mockQueueAgentUpdateMany,
   mockQueueAgentCreateManyAndReturn,
   mockQueueAgentUpdateManyAndReturn,
   mockUserFindMany,
@@ -26,6 +28,8 @@ const {
   mockTicketCount: vi.fn(),
   mockQueueAgentCount: vi.fn(),
   mockQueueAgentFindMany: vi.fn(),
+  mockQueueAgentCreateMany: vi.fn(),
+  mockQueueAgentUpdateMany: vi.fn(),
   mockQueueAgentCreateManyAndReturn: vi.fn(),
   mockQueueAgentUpdateManyAndReturn: vi.fn(),
   mockUserFindMany: vi.fn(),
@@ -62,6 +66,8 @@ describe('QueueService', () => {
       queueAgent: {
         count: mockQueueAgentCount,
         findMany: mockQueueAgentFindMany,
+        createMany: mockQueueAgentCreateMany,
+        updateMany: mockQueueAgentUpdateMany,
         createManyAndReturn: mockQueueAgentCreateManyAndReturn,
         updateManyAndReturn: mockQueueAgentUpdateManyAndReturn,
       },
@@ -80,8 +86,7 @@ describe('QueueService', () => {
           description: 'General support',
           order: 1,
           createdAt: new Date('2024-01-01'),
-          _count: { queueAgents: 2 },
-          queueAgents: [{ queue: { _count: { ticket: 5 } } }],
+          _count: { queueAgents: 2, ticket: 5 },
         },
       ]);
       mockQueueCount.mockResolvedValue(1);
@@ -199,10 +204,12 @@ describe('QueueService', () => {
 
   describe('addAgents', () => {
     it('assigns new agents and logs activity', async () => {
-      mockQueueAgentFindMany.mockResolvedValue([]); // no one already assigned
-      mockQueueAgentCreateManyAndReturn.mockResolvedValue([
-        { queueId: 'q-1', agentId: 'agent-1', organizationId },
-      ]);
+      mockQueueAgentFindMany
+        .mockResolvedValueOnce([]) // no existing rows in this queue
+        .mockResolvedValueOnce([
+          { queueId: 'q-1', agentId: 'agent-1', organizationId, active: true },
+        ]);
+      mockQueueAgentCreateMany.mockResolvedValue({ count: 1 });
 
       const result = await QueueService.addAgents({
         queueId: 'q-1',
@@ -211,38 +218,52 @@ describe('QueueService', () => {
         userId: 'user-1',
       });
 
-      expect(mockQueueAgentCreateManyAndReturn).toHaveBeenCalledWith({
-        data: [{ queueId: 'q-1', agentId: 'agent-1', organizationId }],
+      expect(mockQueueAgentCreateMany).toHaveBeenCalledWith({
+        data: [
+          { queueId: 'q-1', agentId: 'agent-1', organizationId, active: true },
+        ],
         skipDuplicates: true,
       });
       expect(mockLagActivity).toHaveBeenCalledWith(
         expect.objectContaining({ event: 'queue.agents.added' }),
       );
       expect(result).toEqual([
-        { queueId: 'q-1', agentId: 'agent-1', organizationId },
+        { queueId: 'q-1', agentId: 'agent-1', organizationId, active: true },
       ]);
     });
 
-    it('throws a conflict error when an agent is already assigned elsewhere', async () => {
-      mockQueueAgentFindMany.mockResolvedValue([{ agentId: 'agent-1' }]);
-      mockUserFindMany.mockResolvedValue([
-        { id: 'agent-1', email: 'agent1@example.com' },
-      ]);
+    it('reactivates inactive agents and allows multi-queue membership', async () => {
+      mockQueueAgentFindMany
+        .mockResolvedValueOnce([{ agentId: 'agent-1', active: false }])
+        .mockResolvedValueOnce([
+          { queueId: 'q-1', agentId: 'agent-1', organizationId, active: true },
+          { queueId: 'q-1', agentId: 'agent-2', organizationId, active: true },
+        ]);
+      mockQueueAgentUpdateMany.mockResolvedValue({ count: 1 });
+      mockQueueAgentCreateMany.mockResolvedValue({ count: 1 });
 
-      await expect(
-        QueueService.addAgents({
-          queueId: 'q-1',
-          organizationId,
-          agentIds: ['agent-1'],
-          userId: 'user-1',
-        }),
-      ).rejects.toMatchObject({
-        message: 'Some Agents are already assigned to other queues',
-        statusCode: 400,
-        code: 'CONFLICT_ERROR',
+      const result = await QueueService.addAgents({
+        queueId: 'q-1',
+        organizationId,
+        agentIds: ['agent-1', 'agent-2'],
+        userId: 'user-1',
       });
 
-      expect(mockQueueAgentCreateManyAndReturn).not.toHaveBeenCalled();
+      expect(mockQueueAgentUpdateMany).toHaveBeenCalledWith({
+        where: {
+          organizationId,
+          queueId: 'q-1',
+          agentId: { in: ['agent-1'] },
+        },
+        data: { active: true },
+      });
+      expect(mockQueueAgentCreateMany).toHaveBeenCalledWith({
+        data: [
+          { queueId: 'q-1', agentId: 'agent-2', organizationId, active: true },
+        ],
+        skipDuplicates: true,
+      });
+      expect(result).toHaveLength(2);
     });
   });
 
@@ -299,6 +320,7 @@ describe('QueueService', () => {
           email: 'alice@example.com',
           active: true,
           role: 'AGENT',
+          roleId: 'role-1',
           ticketCount: 3,
         },
       ]);

@@ -34,20 +34,10 @@ export class QueueService {
         id: true,
         _count: {
           select: {
-            queueAgents: true,
-          },
-        },
-        queueAgents: {
-          select: {
-            queue: {
-              select: {
-                _count: {
-                  select: {
-                    ticket: true,
-                  },
-                },
-              },
+            queueAgents: {
+              where: { active: true },
             },
+            ticket: true,
           },
         },
       },
@@ -72,7 +62,7 @@ export class QueueService {
       description: queue.description,
       order: queue.order,
       agentsCount: queue._count.queueAgents,
-      ticketsCount: queue.queueAgents[0]?.queue?._count.ticket,
+      ticketsCount: queue._count.ticket,
       createdAt: queue.createdAt,
     }));
     return { data, pagination: { total, limit, offset } };
@@ -198,56 +188,66 @@ export class QueueService {
     agentIds: string[];
     userId: string;
   }) => {
-    const queueAgents = agentIds.map((agentId) => ({
-      queueId,
-      agentId,
-      organizationId,
-    }));
+    const uniqueAgentIds = [...new Set(agentIds)];
     const tenantdb = getTenantClient(organizationId);
-    const existingQueueAgents = await tenantdb.queueAgent.findMany({
+
+    // Multi-queue enabled: only inspect existing rows for THIS specific queue
+    const existingInThisQueue = await tenantdb.queueAgent.findMany({
       where: {
         organizationId,
-        agentId: {
-          in: agentIds,
+        queueId,
+        agentId: { in: uniqueAgentIds },
+      },
+    });
+
+    const inactiveIds = existingInThisQueue
+      .filter((qa) => !qa.active)
+      .map((qa) => qa.agentId);
+    const existingIds = new Set(existingInThisQueue.map((qa) => qa.agentId));
+    const newQueueAgents = uniqueAgentIds
+      .filter((id) => !existingIds.has(id))
+      .map((agentId) => ({
+        queueId,
+        agentId,
+        organizationId,
+        active: true,
+      }));
+
+    if (inactiveIds.length > 0) {
+      await tenantdb.queueAgent.updateMany({
+        where: {
+          organizationId,
+          queueId,
+          agentId: { in: inactiveIds },
         },
-        queueId: {
-          not: queueId,
-        },
+        data: { active: true },
+      });
+    }
+
+    if (newQueueAgents.length > 0) {
+      await tenantdb.queueAgent.createMany({
+        data: newQueueAgents,
+        skipDuplicates: true,
+      });
+    }
+
+    const updatedAgents = await tenantdb.queueAgent.findMany({
+      where: {
+        organizationId,
+        queueId,
+        agentId: { in: uniqueAgentIds },
         active: true,
       },
     });
-    const alreadyAssignedAgent = existingQueueAgents.map((qa) => qa.agentId);
-    const filteredQueueAgents = queueAgents.filter((qa) =>
-      alreadyAssignedAgent.includes(qa.agentId),
-    );
-    if (filteredQueueAgents.length > 0) {
-      const agentNames = await tenantdb.user.findMany({
-        where: {
-          id: {
-            in: filteredQueueAgents.map((qa) => qa.agentId),
-          },
-        },
-      });
-      throw new appError(
-        `Some Agents are already assigned to other queues`,
-        400,
-        'CONFLICT_ERROR',
-        { agents: agentNames.map((a) => ({ id: a.id, name: a.email })) },
-      );
-    }
-    //  return already existing agents and newly added agents
-    const updatedAgents = await tenantdb.queueAgent.createManyAndReturn({
-      data: queueAgents,
-      skipDuplicates: true,
-    });
+
     await ActivityService.lagActivity({
       organizationId,
       actorId: userId,
       actorType: 'USER',
-      message: 'agents added in queue ',
+      message: 'agents added in queue',
       event: 'queue.agents.added',
       entityId: queueId,
-      oldData: existingQueueAgents,
+      oldData: existingInThisQueue,
       newData: updatedAgents,
       entityType: 'ORGANIZATION',
     });
@@ -314,6 +314,7 @@ export class QueueService {
       where: {
         queueId,
         organizationId,
+        active: true,
       },
       include: {
         user: {
@@ -337,6 +338,7 @@ export class QueueService {
             },
 
             membership: {
+              where: { organizationId },
               select: {
                 role: {
                   select: {
@@ -357,6 +359,7 @@ export class QueueService {
       email: item.user?.email,
       active: item.user?.active,
       role: item.user?.membership[0]?.role?.name,
+      roleId: item.user?.membership[0]?.role?.id,
       ticketCount: item.user?._count.ticketsAssigned || 0,
     }));
   };
@@ -372,6 +375,13 @@ export class QueueService {
     userId: string;
   }) => {
     const tenantdb = getTenantClient(organizationId);
+    const existingQueue = await tenantdb.queue.findUnique({
+      where: {
+        id: queueId,
+        organizationId,
+        active: true,
+      },
+    });
     const updatedQueue = await tenantdb.queue.update({
       where: {
         id: queueId,
@@ -387,7 +397,7 @@ export class QueueService {
       message: 'queue details updated ',
       event: 'queue.update',
       entityId: queueId,
-      oldData: input,
+      oldData: existingQueue,
       newData: updatedQueue,
       entityType: 'ORGANIZATION',
     });

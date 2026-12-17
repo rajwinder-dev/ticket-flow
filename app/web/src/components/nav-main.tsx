@@ -13,6 +13,11 @@ import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Link, useLocation, useParams } from "react-router-dom";
 
+function buildOrgUrl(orgId: string | undefined, url: string) {
+  const clean = url.replace(/^\/+/, "");
+  return clean ? `/org/${orgId}/${clean}` : `/org/${orgId}`;
+}
+
 export function NavMain({
   items,
 }: {
@@ -26,24 +31,32 @@ export function NavMain({
     }[];
   }[];
 }) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const { orgId } = useParams();
+  const relativePath = "/" + pathname.split("/").slice(3).join("/");
+  const normalizedPath = relativePath.replace(/\/+$/, "") || "/";
+  const currentWithSearch = `${normalizedPath}${search}`;
+
   return (
     <SidebarGroup>
       <SidebarGroupLabel>Platform</SidebarGroupLabel>
 
       <SidebarMenu>
         {items.map((item) => {
-          // 👉 If no sub-items → simple link (no collapsible)
-          const currentPath = "/" + pathname.split("/").slice(3).join("/");
-
+          const itemNormalized = item.url.replace(/\/+$/, "") || "/";
           const isActive =
-            currentPath === item.url || item.items?.some((sub) => currentPath === sub.url);
+            normalizedPath === itemNormalized ||
+            (itemNormalized !== "/" && normalizedPath.startsWith(`${itemNormalized}/`)) ||
+            item.items?.some((sub) => {
+              const subBase = sub.url.split("?")[0];
+              return currentWithSearch === sub.url || normalizedPath === subBase;
+            });
+
           if (!item.items || item.items.length === 0) {
             return (
               <SidebarMenuItem key={item.title}>
                 <SidebarMenuButton asChild isActive={isActive}>
-                  <Link to={`/org/${orgId}/${item.url}`}>
+                  <Link to={buildOrgUrl(orgId, item.url)}>
                     {item.icon}
                     <span>{item.title}</span>
                   </Link>
@@ -52,7 +65,6 @@ export function NavMain({
             );
           }
 
-          // 👉 If has sub-items → collapsible
           return (
             <Collapsible key={item.title} defaultOpen={isActive} className="group/collapsible">
               <SidebarMenuItem>
@@ -72,12 +84,15 @@ export function NavMain({
                 <CollapsibleContent>
                   <SidebarMenuSub>
                     {item.items.map((subItem) => {
-                      const isSubActive = pathname === subItem.url;
+                      const hasQuery = subItem.url.includes("?");
+                      const isSubActive = hasQuery
+                        ? currentWithSearch === subItem.url
+                        : normalizedPath === subItem.url && !search;
 
                       return (
                         <SidebarMenuSubItem key={subItem.title}>
                           <SidebarMenuSubButton asChild isActive={isSubActive}>
-                            <Link to={`/org/${orgId}/${subItem.url}`}>
+                            <Link to={buildOrgUrl(orgId, subItem.url)}>
                               <span>{subItem.title}</span>
                             </Link>
                           </SidebarMenuSubButton>

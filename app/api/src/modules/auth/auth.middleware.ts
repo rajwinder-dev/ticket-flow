@@ -17,6 +17,10 @@ export class authMiddleware {
       return next(new appError('Unauthorized', 401, 'INVALID_SESSION'));
     }
 
+    if ((session.user as { active?: boolean }).active === false) {
+      return next(new appError('Account is deactivated', 403, 'FORBIDDEN'));
+    }
+
     req.user = {
       id: session.user.id,
       username: session.user.name,
@@ -77,6 +81,7 @@ export class authMiddleware {
     });
     const ownerData = await tenantDb.membership.findFirst({
       where: {
+        organizationId,
         isSystem: true,
         role: {
           name: 'OWNER',
@@ -133,22 +138,33 @@ export class authMiddleware {
   });
 
   static SocketAuth = async (socket: Socket, next: (err?: Error) => void) => {
-    const cookieHeader = socket.request.headers.cookie;
-    if (!cookieHeader)
-      return next(new appError('Cookie header not found', 401, 'NOT_FOUND'));
-    const session = await auth.api.getSession({
-      headers: {
-        cookie: cookieHeader,
-      },
-    });
-    if (!session) {
-      return next(new appError('Unauthorized', 401, 'INVALID_SESSION'));
+    try {
+      const cookieHeader = socket.request.headers.cookie;
+      if (!cookieHeader)
+        return next(new appError('Cookie header not found', 401, 'NOT_FOUND'));
+      const session = await auth.api.getSession({
+        headers: {
+          cookie: cookieHeader,
+        },
+      });
+      if (!session) {
+        return next(new appError('Unauthorized', 401, 'INVALID_SESSION'));
+      }
+      if ((session.user as { active?: boolean }).active === false) {
+        return next(new appError('Account is deactivated', 403, 'FORBIDDEN'));
+      }
+      socket.user = {
+        id: session.user.id,
+        username: session.user.name,
+        email: session.user.email,
+      };
+      next();
+    } catch (error) {
+      next(
+        error instanceof Error
+          ? error
+          : new appError('Socket authentication failed', 401, 'INVALID_SESSION'),
+      );
     }
-    socket.user = {
-      id: session.user.id,
-      username: session.user.name,
-      email: session.user.email,
-    };
-    next();
   };
 }

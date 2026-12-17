@@ -63,6 +63,34 @@ export const memberApi = {
     });
     return data;
   },
+  getPendingInvites: async () => {
+    const data = await api.get<
+      Array<{
+        id: string;
+        email: string;
+        roleId: string | null;
+        roleName: string | null;
+        invitedBy: string | null;
+        expiresAt: string;
+        createdAt: string;
+      }>
+    >({
+      path: `/invite`,
+    });
+    return data;
+  },
+  revokeInvite: async (inviteId: string) => {
+    const data = await api.delete({
+      path: `/invite/${inviteId}`,
+    });
+    return data;
+  },
+  resendInvite: async (inviteId: string) => {
+    const data = await api.post({
+      path: `/invite/${inviteId}/resend`,
+    });
+    return data;
+  },
   acceptInvite: async (token: string) => {
     const data = await api.post<{ organizationId: string }>({
       path: `/invite/${token}`,

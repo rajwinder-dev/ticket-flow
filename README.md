@@ -45,9 +45,9 @@ TicketFlow is built for small teams and organizations that need a focused, relia
 
 | Layer                   | Technologies                                                         |
 | ----------------------- | -------------------------------------------------------------------- |
-| **Frontend**            | React, TypeScript, Tailwind CSS, shadcn/ui, React Query, Zustand     |
-| **Backend**             | Node.js, Express, TypeScript, Zod, Prisma, BullMQ, Redis, PostgreSQL |
-| **Deployment & DevOps** | Docker, DigitalOcean, CI/CD pipeline                                 |
+| **Frontend**            | React 19, TypeScript, Vite, Tailwind CSS, shadcn/ui, React Query, Zustand |
+| **Backend**             | Node.js, Express 5, TypeScript, Zod, Prisma (RLS), Socket.IO, BullMQ, Redis, PostgreSQL |
+| **Deployment & DevOps** | Nx Monorepo, Cloudflare Pages & Workers (`api-proxy`), Docker Compose (VPS), GitHub Actions CI/CD |
 
 **Architecture style:** modular, layered structure with clear separation of concerns between controllers, services, and the database layer.
 
@@ -140,47 +140,41 @@ Deliberate scope decisions made to keep the system focused and shippable:
 
 ## Getting Started
 
-### Option 1 — Rapid Deployment (Docker)
+### Option 1 — VPS / Docker Deployment
 
-Spin up the entire stack (frontend, backend, and database) in containers.
+Spin up the backend stack (`redis`, `api`, `email-worker`) in containers (the React SPA runs on Cloudflare Pages in production, or optionally via Docker with `--profile with-web`):
 
 ```bash
 # 1. Configure environment
 cp .env.example .env
 
-# 2. Launch containers
+# 2. Launch backend containers (Redis + API + Email Worker)
 docker compose up -d
-```
 
-This initializes three orchestrated containers. Once healthy, the app is available at `http://localhost` (port 80).
+# Optional: include the local nginx web container on port 8080
+docker compose --profile with-web up -d
+```
 
 ### Option 2 — Local Development Mode
 
 Use this if you want active code changes with Hot Module Replacement (HMR).
 
-**Backend setup**
-
 ```bash
-# 1. Create backend/.env from backend/.env.example
+# 1. Copy root environment file and fill in PostgreSQL / Redis / secrets
+cp .env.example .env
 
-# 2. Install dependencies (from root or /backend)
+# 2. Install workspace dependencies
 pnpm install
 
-# 3. Ensure a local PostgreSQL server is running
+# 3. Generate the Prisma client, apply migrations, and create the RLS runtime role
+pnpm exec nx run @org/database:generate
+pnpm exec nx run @org/database:deploy
+pnpm exec nx run @org/database:setup-role
 
-# 4. Generate the Prisma client and sync the schema
-pnpm run generate
-pnpm run migrate
+# 4. Seed realistic demo data (2 organizations, 34 tickets, AI summaries, RBAC roles)
+pnpm run db:seed
 
-# 5. Create the restricted runtime DB role (enables Row Level Security)
-pnpm run db:setup
-```
-
-**Run everything**
-
-From the root directory:
-
-```bash
+# 5. Start all services (Web + API + Email Worker)
 pnpm run dev
 ```
 
@@ -188,9 +182,21 @@ pnpm run dev
 
 | Service    | Port                             |
 | ---------- | -------------------------------- |
+| Frontend   | `4200` (Vite dev server)         |
 | Backend    | `3000` (configurable via `.env`) |
-| Frontend   | `5173` (Vite dev server)         |
 | PostgreSQL | `5432`                           |
+| Redis      | `6379`                           |
+
+### Demo Accounts (after `pnpm run db:seed`)
+
+All demo accounts share password **`Demo@1234`** (and the login page's **"Login Demo account"** button signs in as the owner automatically):
+
+| Role | Email | Password |
+| :--- | :--- | :--- |
+| **Owner** | `owner@ticketflow.dev` | `Demo@1234` |
+| **Support Lead** | `lead@ticketflow.dev` | `Demo@1234` |
+| **Support Agent** | `agent1@ticketflow.dev` | `Demo@1234` |
+| **Viewer** | `viewer@ticketflow.dev` | `Demo@1234` |
 
 ---
 

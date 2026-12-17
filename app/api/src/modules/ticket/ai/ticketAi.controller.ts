@@ -17,9 +17,9 @@ class TicketAiControllerClass {
         input,
         userId: req.user.id,
       });
-      response(res, updated, 200);
+      return response(res, updated, 200);
     }
-    throw new appError('empty Ai resposne', 500);
+    throw new appError('Empty AI response', 503, 'AI_UNAVAILABLE');
   });
 }
 

@@ -3,9 +3,9 @@ import { env } from '../../config/env';
 import { GeminiRequest } from './ai.types';
 import { GoogleGenAI } from '@google/genai';
 class AiServiceClass {
-  ai: GoogleGenAI;
-  constructor(apiKey: string) {
-    this.ai = new GoogleGenAI({ apiKey });
+  ai: GoogleGenAI | null;
+  constructor(apiKey?: string) {
+    this.ai = apiKey ? new GoogleGenAI({ apiKey }) : null;
   }
   async generateGeminiResponse<T>({
     query,
@@ -15,6 +15,11 @@ class AiServiceClass {
     mimeType,
     responseSchema,
   }: GeminiRequest): Promise<T | undefined> {
+    if (!this.ai) {
+      log.warn('GEMINI_API_KEY is not configured; skipping AI generation');
+      return undefined;
+    }
+
     let contents: object[] | string = [];
 
     const prompt = `
@@ -52,7 +57,7 @@ class AiServiceClass {
       ];
     }
     const response = await this.ai.models.generateContent({
-      model: 'gemini-3.1-flash-lite',
+      model: env.geminiModel,
       contents,
       config: {
         responseMimeType: 'application/json',
@@ -76,4 +81,4 @@ class AiServiceClass {
     return JSON.parse(cleaned);
   }
 }
-export const AiService = new AiServiceClass(env.geminiApiKey!);
+export const AiService = new AiServiceClass(env.geminiApiKey);

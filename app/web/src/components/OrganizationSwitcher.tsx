@@ -19,7 +19,13 @@ import { PlusSignIcon, UnfoldMoreIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
-import { useOrganizations } from '@org/core';
+import {
+  useMembersStore,
+  useOrganizations,
+  useQueueGroupStore,
+  useRoleStore,
+  useTicketStore,
+} from '@org/core';
 
 export function OrganizationSwitcher() {
   const { isMobile } = useSidebar();
@@ -27,10 +33,27 @@ export function OrganizationSwitcher() {
   const { organizations } = useOrganizations({ orgId });
   const navigate = useNavigate();
   const location = useLocation();
-  const handleChangeOrg = (orgId: string) =>
-    navigate(
-      `/org/${orgId}/${location.pathname.split('/').slice(3).join('/')}`,
-    );
+  const handleChangeOrg = (nextOrgId: string) => {
+    useQueueGroupStore.getState().reset();
+    useRoleStore.getState().reset();
+    useTicketStore.getState().reset();
+    useMembersStore.getState().clear();
+    const section = location.pathname.split('/')[3];
+    const safeSections = [
+      'ticket',
+      'queue',
+      'rbac',
+      'activity',
+      'member',
+      'customer',
+      'setting',
+    ];
+    const targetPath =
+      section && safeSections.includes(section)
+        ? `/org/${nextOrgId}/${section}`
+        : `/org/${nextOrgId}`;
+    navigate(targetPath);
+  };
   const activeOrganization = organizations?.data.find(
     (item) => item.id === orgId,
   );
@@ -48,7 +71,7 @@ export function OrganizationSwitcher() {
                 <>
                   <Avatar className="size-8 rounded-lg">
                     <AvatarImage
-                      src={activeOrganization?.logo}
+                      src={activeOrganization?.logo || undefined}
                       alt="org logo"
                     />
                     <AvatarFallback>
@@ -92,10 +115,12 @@ export function OrganizationSwitcher() {
                 <div className="flex size-6 items-center justify-center rounded-md border">
                   <Avatar className="h-8 w-8 rounded-lg">
                     <AvatarImage
-                      src={`${org.logo}`}
+                      src={org.logo || undefined}
                       alt={`${org.name} Logo`}
                     ></AvatarImage>
-                    <AvatarFallback>{org.name[0].toUpperCase()}</AvatarFallback>
+                    <AvatarFallback>
+                      {org.name?.[0]?.toUpperCase() || 'O'}
+                    </AvatarFallback>
                   </Avatar>
                   {/* {org.logo} */}
                 </div>

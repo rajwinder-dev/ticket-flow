@@ -1,4 +1,4 @@
-import { useQueueGroupStore } from "@/features/queueGroups/store";
+import { useQueueGroupStore } from "@org/core";
 import { beforeEach, describe, expect, it } from "vitest";
 
 describe("queureStore", () => {

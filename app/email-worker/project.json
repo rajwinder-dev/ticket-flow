@@ -9,6 +9,7 @@
       }
     },
     "serve": {
+      "continuous": true,
       "executor": "nx:run-commands",
       "options": {
         "cwd": "app/email-worker",

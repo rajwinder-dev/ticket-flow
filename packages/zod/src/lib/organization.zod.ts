@@ -68,8 +68,8 @@ export const organizationSchemaResponse = z.object({
   type: z.string().nullable(),
   active: z.boolean(),
   logo: z.string().nullable(),
-  createdAt: z.date(),
-  updatedAt: z.date(),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
   createdBy: z.uuid(),
 });
 const queueSchema = z.object({
@@ -96,7 +96,7 @@ export const inviteMemberDetailsResponse = z.object({
   role: z.string(),
   invitedTo: z.string(),
   invitedBy: z.string(),
-  expiresAt: z.date(),
+  expiresAt: z.coerce.date(),
 });
 
 export const onboardingStatusSchema = z.object({

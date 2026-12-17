@@ -18,11 +18,13 @@ QueueRoutes.use(authMiddleware.protectedRoute, authMiddleware.tenant);
 // queues agents
 QueueRoutes.post(
   "/:id/agents",
+  authMiddleware.verifyPermission("member", "assign_queue"),
   validationMiddleware(addAgentsToQueueInput),
   QueueController.addAgents,
 );
 QueueRoutes.patch(
   "/:id/agents",
+  authMiddleware.verifyPermission("member", "unassign_queue"),
   validationMiddleware(removeAgentsFromQueueInput),
   QueueController.removeAgents,
 );

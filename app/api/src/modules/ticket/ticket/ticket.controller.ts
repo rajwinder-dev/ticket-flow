@@ -38,10 +38,10 @@ export class TicketController {
     const { filterOptions, limit, offset } = new APIFeatures(req.query, {
       ignore: ['assignedTo'],
     })
-      .filter()
-      .sort()
+      .filter(['status', 'priority', 'queueId', 'category', 'customerId', 'active'])
+      .sort(['createdAt', 'updatedAt', 'priority', 'status'])
       .pagination()
-      .search();
+      .search(['subject', 'code', 'description']);
     // implement custom filter
     let assignedToFilter;
     if (assignedTo === 'mine') {
@@ -133,22 +133,20 @@ export class TicketController {
   });
   static getAssignedTickets = catchAsync(async (req, res, _next) => {
     const { filterOptions, limit, offset } = new APIFeatures(req.query)
-      .filter()
-      .sort()
+      .filter(['status', 'priority', 'queueId', 'category'])
+      .sort(['createdAt', 'updatedAt', 'priority', 'status'])
       .pagination();
     const tanentDb = getTenantClient(req.organization.id);
+    const whereClause = {
+      organizationId: req.organization.id,
+      assignedTo: req.user.id,
+      ...filterOptions.where,
+    };
     const total = await tanentDb.ticket.count({
-      where: {
-        organizationId: req.organization.id,
-        ...filterOptions.where,
-      },
+      where: whereClause,
     });
     const data = await tanentDb.ticket.findMany({
-      where: {
-        organizationId: req.organization.id,
-        assignedTo: req.user.id,
-        ...filterOptions.where,
-      },
+      where: whereClause,
       take: limit,
       skip: offset,
     });

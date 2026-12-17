@@ -12,6 +12,8 @@ const {
   mockQueueEmail,
   mockSendNotification,
   mockTokenFindFirst,
+  mockRoleFindFirst,
+  mockEmailProviderCount,
 } = vi.hoisted(() => ({
   mockGetTenantClient: vi.fn(),
   mockFindUnique: vi.fn(),
@@ -24,6 +26,8 @@ const {
   mockQueueEmail: vi.fn(),
   mockSendNotification: vi.fn(),
   mockTokenFindFirst: vi.fn(),
+  mockRoleFindFirst: vi.fn(),
+  mockEmailProviderCount: vi.fn(),
 }));
 
 vi.mock('@org/database', () => ({
@@ -56,8 +60,15 @@ vi.mock('../notification/notification.service', () => ({
   },
 }));
 
+vi.mock('@org/utils', () => ({
+  log: { error: vi.fn() },
+}));
+
 vi.mock('../../config/env', () => ({
-  env: { betterAuthUrl: 'https://app.example.com' },
+  env: {
+    betterAuthUrl: 'https://app.example.com',
+    frontendUrl: 'https://app.example.com',
+  },
 }));
 
 describe('InviteService', () => {
@@ -71,10 +82,19 @@ describe('InviteService', () => {
         create: mockMembershipCreate,
         findFirst: mockFindFirst,
       },
+      role: {
+        findFirst: mockRoleFindFirst,
+      },
+      emailProvider: {
+        count: mockEmailProviderCount,
+      },
       token: {
         findFirst: mockTokenFindFirst,
       },
     });
+    mockRoleFindFirst.mockResolvedValue({ id: 'role-1' });
+    mockEmailProviderCount.mockResolvedValue(0);
+    mockFindFirst.mockResolvedValue(null);
   });
 
   describe('inviteMember', () => {
@@ -234,7 +254,7 @@ describe('InviteService', () => {
           recipientId: 'owner-1',
           userId: null,
           data: expect.objectContaining({
-            title: 'User acept the Invite',
+            title: 'User accepted the invite',
             type: 'MEMBER',
             actorId: 'user-2',
           }),

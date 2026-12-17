@@ -26,7 +26,7 @@ import {
   updateTicketInput,
   type UpdateTicketInput,
 } from '@org/zod';
-import { useTicket } from '@org/core';
+import { useTicketMutations } from '@org/core';
 import { ticketCategory, ticketPriority } from '@org/constants';
 import { useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -36,9 +36,9 @@ interface props {
     id: string;
     code: string;
     subject: string;
-    description?: string;
+    description?: string | null;
     priority: TicketPriority;
-    category: string;
+    category?: string | null;
     version: number;
   };
   open: boolean;
@@ -46,7 +46,7 @@ interface props {
 }
 const TicketEditDialog = ({ ticket, open, setOpen }: props) => {
   const { orgId } = useParams();
-  const { updateTicket, isUpdatingTicket } = useTicket({ orgId });
+  const { updateTicket, isUpdatingTicket } = useTicketMutations({ orgId });
   const {
     register,
     handleSubmit,
@@ -60,7 +60,7 @@ const TicketEditDialog = ({ ticket, open, setOpen }: props) => {
       subject: ticket.subject,
       description: ticket.description || '',
       priority: ticket.priority,
-      category: ticket.category,
+      category: ticket.category || undefined,
     },
   });
   const onSubmit = (data: UpdateTicketInput) => {

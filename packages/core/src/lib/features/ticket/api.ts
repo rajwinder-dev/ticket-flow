@@ -73,7 +73,7 @@ export const ticketApi = {
   },
   assignTicket: async (ticketId: string, data: AssignTicketInput) => {
     const res = await api.patch({
-      path: `/ticket/${ticketId}`,
+      path: `/ticket/${ticketId}/assign`,
       data,
     });
     return res;

@@ -18,31 +18,36 @@ export class CustomerController {
     const { filterOptions, limit, offset } = new APIFeatures(req.query, {
       ignore: ['search'],
     })
-      .filter()
-      .sort()
+      .filter(['name', 'phone'])
+      .sort(['name', 'createdAt', 'updatedAt'])
       .pagination();
     const tenantdb = getTenantClient(req.organization.id);
-    const customers = await tenantdb.customer.findMany({
-      where: {
-        organizationId,
-        ...filterOptions.where,
-        OR: [
-          {
-            name: {
-              contains: search,
-              mode: 'insensitive',
-            },
-          },
-          {
-            identity: {
-              email: {
-                contains: search,
-                mode: 'insensitive',
+    const whereClause = {
+      organizationId,
+      ...filterOptions.where,
+      ...(search
+        ? {
+            OR: [
+              {
+                name: {
+                  contains: search,
+                  mode: 'insensitive' as const,
+                },
               },
-            },
-          },
-        ],
-      },
+              {
+                identity: {
+                  email: {
+                    contains: search,
+                    mode: 'insensitive' as const,
+                  },
+                },
+              },
+            ],
+          }
+        : {}),
+    };
+    const customers = await tenantdb.customer.findMany({
+      where: whereClause,
       select: {
         name: true,
         phone: true,
@@ -72,10 +77,7 @@ export class CustomerController {
       orderBy: filterOptions.orderBy,
     });
     const total = await tenantdb.customer.count({
-      where: {
-        organizationId,
-        ...filterOptions.where,
-      },
+      where: whereClause,
     });
     // WARN: not scalable yet
     const result = customers.map((c) => ({

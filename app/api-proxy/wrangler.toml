@@ -2,8 +2,13 @@ name = "ticketflow-proxy"
 main = "worker.js"
 compatibility_date = "2026-07-15"
 
+[vars]
+BACKEND_ORIGIN = "https://ticketflow-api.devtiven.com"
+ALLOWED_ORIGINS = "https://ticketflow.devtiven.com,http://localhost:4200,http://localhost:5173"
+
 routes = [
   { pattern = "ticketflow.devtiven.com/api/*", zone_name = "devtiven.com" },
   { pattern = "ticketflow.devtiven.com/webhooks/*", zone_name = "devtiven.com" },
+  { pattern = "ticketflow.devtiven.com/socket.io/*", zone_name = "devtiven.com" },
 ]
 

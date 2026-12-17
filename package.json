@@ -7,7 +7,8 @@
     "build": "nx run-many -t build",
     "typecheck": "nx run-many -t typecheck",
     "test": "nx run-many -t test",
-    "preview": "nx run-many -t preview"
+    "preview": "nx run-many -t preview",
+    "db:seed": "NODE_OPTIONS=\"--conditions=@org/source\" pnpm --filter @org/database exec tsx ../../packages/seed/src/lib/seed.ts"
   },
   "private": true,
   "devDependencies": {

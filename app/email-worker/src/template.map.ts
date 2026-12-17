@@ -1,9 +1,9 @@
-import { JSX } from "react";
+import type { ComponentProps, JSX } from "react";
 import WelcomeEmail from "./emailTemplates/welcome.js";
 import InviteEmail from "./emailTemplates/InviteEmail.js";
 import ForgotPasswordEmail from "./emailTemplates/ForgotPasswordEmail.js";
 
-// update types too in emsil.zod.ts
+// update types too in email.zod.ts
 const templates = {
   welcome: WelcomeEmail,
   invite: InviteEmail,
@@ -13,13 +13,12 @@ const templates = {
 type TemplateName = keyof typeof templates;
 
 type TemplateProps = {
-  [K in TemplateName]: React.ComponentProps<(typeof templates)[K]>;
+  [K in TemplateName]: ComponentProps<(typeof templates)[K]>;
 };
-
 
 export function selectTemplate<K extends TemplateName>(
   templateName: K,
-  props: TemplateProps[K],
+  props: TemplateProps[K] | unknown,
 ): JSX.Element {
   const Component = templates[templateName];
 
@@ -27,5 +26,8 @@ export function selectTemplate<K extends TemplateName>(
     throw new Error("Template not found");
   }
 
-  return Component({ ...props });
+  const safeProps =
+    props && typeof props === "object" ? props : {};
+
+  return Component(safeProps as never);
 }

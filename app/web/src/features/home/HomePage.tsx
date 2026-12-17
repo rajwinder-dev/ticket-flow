@@ -221,8 +221,7 @@ const DeveloperLandingPage = () => {
               </div>
               <CardTitle className="font-heading text-xl"> RBAC System</CardTitle>
               <CardDescription>
-                Define precise permissions for
-                customr roles.
+                Define precise permissions for custom roles.
               </CardDescription>
             </CardHeader>
           </Card>
@@ -296,6 +295,7 @@ const DeveloperLandingPage = () => {
             <Button
               size="lg"
               variant="secondary"
+              onClick={() => navigate("/org")}
               className="text-foreground h-14 px-10 text-lg font-bold"
             >
               Get Started for Free

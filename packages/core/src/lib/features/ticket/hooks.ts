@@ -16,7 +16,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ticketApi } from './api.js';
 import useOptimisticUpdates from '../../optimisticUI.hook.js';
-interface props {
+interface TicketHookProps {
   filterOptions?: FilterOptions;
   orgId: string | undefined;
   ticketId?: string | undefined;
@@ -27,69 +27,111 @@ interface props {
     email?: string;
   };
 }
-export function useTicket({
-  filterOptions,
+
+export function useTicketList({
   orgId,
-  ticketId,
-  assignedTo,
-  user,
-}: props) {
-  const { updateCache, rollback } = useOptimisticUpdates();
-  const queryClient = useQueryClient();
-  const {
-    data: ticketData,
-    isLoading: isLoadingTicketData,
-    error: ticketDataError,
-  } = useQuery({
+  filterOptions,
+  enabled = true,
+}: {
+  orgId: string | undefined;
+  filterOptions?: FilterOptions;
+  enabled?: boolean;
+}) {
+  return useQuery({
     queryFn: () => ticketApi.getAll(filterOptions),
     queryKey: ['ticket', { orgId }, filterOptions],
-    enabled: !!orgId,
+    enabled: Boolean(orgId) && enabled,
   });
-  const {
-    data: ticketSummary,
-    isLoading: isLoadingTicketSummary,
-    error: ticketSummaryError,
-  } = useQuery({
+}
+
+export function useTicketSummary({
+  orgId,
+  assignedTo,
+  enabled = true,
+}: {
+  orgId: string | undefined;
+  assignedTo?: Record<string, string | null>;
+  enabled?: boolean;
+}) {
+  return useQuery({
     queryFn: () => ticketApi.getSummary(assignedTo),
     queryKey: ['ticket', 'summary', { orgId, assignedTo }],
-    enabled: !!orgId,
+    enabled: Boolean(orgId) && enabled,
   });
-  const {
-    data: assignedTicket,
-    isLoading: isLoadingAssigned,
-    error: assignedTicketDataError,
-  } = useQuery({
+}
+
+export function useAssignedTickets({
+  orgId,
+  enabled = true,
+}: {
+  orgId: string | undefined;
+  enabled?: boolean;
+}) {
+  return useQuery({
     queryFn: ticketApi.getAssigned,
     queryKey: ['ticket', 'me', { orgId }],
-    enabled: !!orgId,
+    enabled: Boolean(orgId) && enabled,
   });
-  const {
-    data: ticketDetails,
-    isLoading: isLoadingTicketDetails,
-    error: ticketDetailsError,
-  } = useQuery({
+}
+
+export function useTicketDetails({
+  orgId,
+  ticketId,
+}: {
+  orgId: string | undefined;
+  ticketId?: string | undefined;
+}) {
+  return useQuery({
     queryFn: () => ticketApi.getDetails(ticketId!),
     queryKey: ['ticket', 'details', { ticketId, orgId }],
-    enabled: !!ticketId,
+    enabled: Boolean(orgId) && Boolean(ticketId),
   });
-  const {
-    data: ticketComments,
-    isLoading: isLoadingTicketComments,
-    error: ticketCommentsError,
-  } = useQuery({
+}
+
+export function useTicketComments({
+  orgId,
+  ticketId,
+}: {
+  orgId: string | undefined;
+  ticketId?: string | undefined;
+}) {
+  return useQuery({
     queryFn: () => ticketApi.getComments(ticketId!),
     queryKey: ['ticket', 'comment', { ticketId, orgId }],
-    enabled: !!ticketId,
+    enabled: Boolean(orgId) && Boolean(ticketId),
   });
-  const {
-    data: ticketTransitions,
-    isLoading: isLoadingTicketTransitions,
-    error: ticketTransitionsError,
-  } = useQuery({
+}
+
+export function useTicketTransitions({
+  orgId,
+  ticketId,
+}: {
+  orgId: string | undefined;
+  ticketId?: string | undefined;
+}) {
+  return useQuery({
     queryFn: () => ticketApi.getTransitionHistory(ticketId!),
     queryKey: ['ticket', 'transitions', { ticketId, orgId }],
-    enabled: !!ticketId,
+    enabled: Boolean(orgId) && Boolean(ticketId),
   });
+}
+
+export function useTicketMutations({
+  orgId,
+  ticketId,
+  user,
+}: {
+  orgId: string | undefined;
+  ticketId?: string | undefined;
+  user?: {
+    id?: string;
+    name?: string;
+    email?: string;
+  };
+}) {
+  const { updateCache, rollback } = useOptimisticUpdates();
+  const queryClient = useQueryClient();
+
   const { mutate: createTicket, isPending: isCreatingTicket } = useMutation({
     mutationFn: (data: CreateTicketInput) => ticketApi.create(data),
     onSuccess: () => {
@@ -102,13 +144,10 @@ export function useTicket({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['ticket'] });
     },
-    onError: (_error, _variables, context: any) => {
+    onError: (_error, variables, context: any) => {
+      if (!context?.previousData) return;
       rollback({
-        queryKey: [
-          'ticket',
-          'details',
-          { orgId, ticketId: context.previousData.id },
-        ],
+        queryKey: ['ticket', 'details', { orgId, ticketId: variables.id }],
         previousData: context.previousData,
       });
     },
@@ -139,9 +178,10 @@ export function useTicket({
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ['ticket'] });
       },
-      onError: (_error, _variables, context: any) => {
+      onError: (_error, variables, context: any) => {
+        if (!context?.previousData) return;
         rollback({
-          queryKey: ['ticket', 'details', { orgId, ticketId }],
+          queryKey: ['ticket', 'details', { orgId, ticketId: variables.id }],
           previousData: context.previousData,
         });
       },
@@ -172,24 +212,14 @@ export function useTicket({
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ['ticket'] });
       },
-      onError: (_error, _variables, context: any) => {
+      onError: (_error, variables, context: any) => {
+        if (!context?.previousData) return;
         rollback({
-          queryKey: [
-            'ticket',
-            'details',
-            { orgId, ticketId: context.previousData.id },
-          ],
+          queryKey: ['ticket', 'details', { orgId, ticketId: variables.id }],
           previousData: context.previousData,
         });
       },
       onMutate: async (data) => {
-        if (filterOptions)
-          await updateCache({
-            queryKey: ['ticket', { orgId }, filterOptions],
-            updater: (old: any) => {
-              console.log(old);
-            },
-          });
         return await updateCache<ApiResponse<TicketSchemaResponse>>({
           queryKey: ['ticket', 'details', { orgId, ticketId: data.id }],
           updater: (old: any) => {
@@ -224,19 +254,20 @@ export function useTicket({
       ticketId: string;
       data: CreateTicketCommentInput;
     }) => ticketApi.comment(ticketId, data),
-    onError: (_error, _variables, context: any) => {
+    onError: (_error, variables, context: any) => {
+      if (!context?.previousData) return;
       rollback({
+        queryKey: ['ticket', 'comment', { orgId, ticketId: variables.ticketId }],
+        previousData: context.previousData,
+      });
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({
         queryKey: [
           'ticket',
           'comment',
-          { orgId, ticketId: context?.previousData?.id },
+          { orgId, ticketId: variables.ticketId || ticketId },
         ],
-        previousData: context?.previousData,
-      });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ['ticket', 'comment', { orgId, ticketId }],
       });
     },
     onMutate: async (data) => {
@@ -251,8 +282,8 @@ export function useTicket({
                 ...data.data,
                 createdAt: new Date(),
                 author: {
-                  name: user?.name!,
-                  email: user?.email!,
+                  name: user?.name ?? 'You',
+                  email: user?.email ?? '',
                 },
               },
             ],
@@ -281,33 +312,84 @@ export function useTicket({
   } = useMutation({
     mutationFn: ({ ticketId }: { ticketId: string }) =>
       ticketApi.generateSummary(ticketId),
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
-        queryKey: ['ticket', 'details', { orgId, ticketId }],
+        queryKey: [
+          'ticket',
+          'details',
+          { orgId, ticketId: variables.ticketId || ticketId },
+        ],
       });
     },
   });
+
   return {
-    ticketData,
-    isLoadingTicketData,
     createTicket,
     isCreatingTicket,
+    updateTicket,
+    isUpdatingTicket,
+    updateTicketStatus,
+    isUpdatingTicketStatus,
     updateTicketPriority,
     isUpdatingTicketPriority,
     assignTicket,
     isAssigningTicket,
-    assignedTicket,
-    isLoadingAssigned,
-    ticketDetails,
-    isLoadingTicketDetails,
-    updateTicketStatus,
-    isUpdatingTicketStatus,
     commentTicket,
     isCreateingComment,
     escalateTicket,
     isEscalatingTicket,
-    updateTicket,
-    isUpdatingTicket,
+    generateTicketSummary,
+    isGeneratingTicketSummary,
+  };
+}
+
+export function useTicket({
+  filterOptions,
+  orgId,
+  ticketId,
+  assignedTo,
+  user,
+}: TicketHookProps) {
+  const isDetailView = Boolean(ticketId);
+  const {
+    data: ticketData,
+    isLoading: isLoadingTicketData,
+    error: ticketDataError,
+  } = useTicketList({ orgId, filterOptions, enabled: !isDetailView });
+  const {
+    data: ticketSummary,
+    isLoading: isLoadingTicketSummary,
+    error: ticketSummaryError,
+  } = useTicketSummary({ orgId, assignedTo, enabled: !isDetailView });
+  const {
+    data: assignedTicket,
+    isLoading: isLoadingAssigned,
+    error: assignedTicketDataError,
+  } = useAssignedTickets({ orgId, enabled: !isDetailView });
+  const {
+    data: ticketDetails,
+    isLoading: isLoadingTicketDetails,
+    error: ticketDetailsError,
+  } = useTicketDetails({ orgId, ticketId });
+  const {
+    data: ticketComments,
+    isLoading: isLoadingTicketComments,
+    error: ticketCommentsError,
+  } = useTicketComments({ orgId, ticketId });
+  const {
+    data: ticketTransitions,
+    isLoading: isLoadingTicketTransitions,
+    error: ticketTransitionsError,
+  } = useTicketTransitions({ orgId, ticketId });
+  const mutations = useTicketMutations({ orgId, ticketId, user });
+
+  return {
+    ticketData,
+    isLoadingTicketData,
+    assignedTicket,
+    isLoadingAssigned,
+    ticketDetails,
+    isLoadingTicketDetails,
     ticketSummary,
     isLoadingTicketSummary,
     ticketComments,
@@ -320,7 +402,6 @@ export function useTicket({
     ticketDataError,
     ticketSummaryError,
     assignedTicketDataError,
-    generateTicketSummary,
-    isGeneratingTicketSummary,
+    ...mutations,
   };
 }

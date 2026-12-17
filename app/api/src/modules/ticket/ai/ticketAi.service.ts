@@ -20,21 +20,33 @@ class TicketAiServiceClass {
   }) {
     const tenantDb = getTenantClient(organizationId);
     const groups = await tenantDb.queueGroup.findMany({
+      where: {
+        organizationId,
+        active: true,
+      },
       select: {
         id: true,
         name: true,
       },
     });
-    const aiResponse = AiService.generateGeminiResponse<TicketanalyzeResponse>({
-      query: 'Identify the data and return response',
-      responseSchema: ticketAnalyzeTemplateSchema,
-      options: {
-        groups,
-        priority: Object.values(priority),
-        Sentiment: Object.values(Sentiment),
-      },
-      data,
-    });
+    const aiResponse =
+      await AiService.generateGeminiResponse<TicketanalyzeResponse>({
+        query:
+          'Analyze the ticket, assign category/priority/sentiment/summary/keywords, and choose the best matching groupId from OPTIONS.groups (or null if none fits).',
+        responseSchema: ticketAnalyzeTemplateSchema,
+        options: {
+          groups,
+          priority: Object.values(priority),
+          Sentiment: Object.values(Sentiment),
+        },
+        data,
+      });
+    if (
+      aiResponse?.groupId &&
+      !groups.some((g) => g.id === aiResponse.groupId)
+    ) {
+      aiResponse.groupId = null;
+    }
     return aiResponse;
   }
   async analyzeTicketSummary({

@@ -34,6 +34,10 @@ export function response<T extends z.ZodTypeAny>(
     }
   }
 
+  if (statusCode === 204) {
+    return res.status(204).end();
+  }
+
   return res.status(statusCode).json({
     success: true,
     data: finalPayload,

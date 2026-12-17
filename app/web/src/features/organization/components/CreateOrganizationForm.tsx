@@ -1,5 +1,6 @@
 import { Globe, Loader2 } from 'lucide-react';
-import { useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
+import { useEffect } from 'react';
 
 // UI Components
 import { Button } from '@/components/ui/button';
@@ -30,6 +31,7 @@ const CreateOrganizationForm = () => {
     handleSubmit,
     control,
     setValue,
+    formState,
     formState: { errors },
   } = useForm<CreateOrganizationInput>({
     resolver: zodResolver(createOrganizationInput.bodySchema),
@@ -48,7 +50,11 @@ const CreateOrganizationForm = () => {
     .replace(/\s+/g, '-') // spaces → dash
     .replace(/[^a-z0-9-]/g, '') // remove special chars
     .replace(/-+/g, '-'); // remove duplicate dashes
-  setValue('slug', slug);
+  const slugEdited = Boolean(formState.dirtyFields.slug);
+  useEffect(() => {
+    // auto-generate slug until the user edits it manually
+    if (!slugEdited) setValue('slug', slug ?? '');
+  }, [slug, slugEdited, setValue]);
 
   const onSubmit = (data: CreateOrganizationInput) => {
     createOrg(data, {
@@ -106,15 +112,21 @@ const CreateOrganizationForm = () => {
           </div>
           <div className="space-y-2">
             <Label>Type</Label>
-            <Select {...register('type')} defaultValue={'PERSONAL'}>
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Select Type" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="PERSONAL">Personal</SelectItem>
-                <SelectItem value="TEAM">Team</SelectItem>
-              </SelectContent>
-            </Select>
+            <Controller
+              control={control}
+              name="type"
+              render={({ field }) => (
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Select Type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="PERSONAL">Personal</SelectItem>
+                    <SelectItem value="TEAM">Team</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+            />
           </div>
         </CardContent>
       </Card>

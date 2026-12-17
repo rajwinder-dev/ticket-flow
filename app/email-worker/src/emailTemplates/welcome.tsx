@@ -5,7 +5,7 @@ import {
   Head,
   Hr,
   Html,
-  Img,
+  Link,
   Preview,
   Section,
   Tailwind,
@@ -15,11 +15,23 @@ import * as React from "react";
 
 void React;
 
-export const WelcomeEmail = ({ userFirstName = "there" }: any) => {
+export interface WelcomeEmailProps {
+  userFirstName?: string;
+  dashboardUrl?: string;
+}
+
+export const WelcomeEmail = ({
+  userFirstName = "there",
+  dashboardUrl,
+}: WelcomeEmailProps) => {
+  const baseUrl = process.env.FRONTEND_URL || process.env.BETTER_AUTH_URL;
+  const resolvedDashboardUrl =
+    dashboardUrl || (baseUrl ? `${baseUrl.replace(/\/$/, "")}/dashboard` : undefined);
+
   return (
     <Html>
       <Head />
-      <Preview>Welcome to the community! We're glad you're here.</Preview>
+      <Preview>Welcome to TicketFlow! We&apos;re glad you&apos;re here.</Preview>
       <Tailwind
         config={{
           theme: {
@@ -33,50 +45,50 @@ export const WelcomeEmail = ({ userFirstName = "there" }: any) => {
         }}
       >
         <Body className="bg-offwhite font-sans">
-          <Container className="border-lightWhite8 mx-auto my-10 max-w-116.25 rounded border border-solid bg-white p-5">
-            <Section className="mt-8">
-              <Img
-                src="https://your-cdn.com/logo.png"
-                width="40"
-                height="37"
-                alt="Brand Logo"
-                className="mx-auto my-0"
-              />
+          <Container className="mx-auto my-10 max-w-[465px] rounded border border-solid border-gray-200 bg-white p-8">
+            <Section className="mt-2 text-center">
+              <Text className="m-0 text-sm font-bold tracking-wider text-brand uppercase">
+                TicketFlow
+              </Text>
             </Section>
 
-            <Text className="mx-0 my-7.5 p-0 text-center text-[24px] font-normal text-black">
-              Welcome to <strong>BrandName</strong>
+            <Text className="mx-0 my-6 p-0 text-center text-[24px] font-normal text-gray-900">
+              Welcome to <strong>TicketFlow</strong>
             </Text>
 
-            <Text className="text-[14px] leading-6 text-black">Hello {userFirstName},</Text>
+            <Text className="text-[14px] leading-6 text-gray-800">Hello {userFirstName},</Text>
 
-            <Text className="text-[14px] leading-6 text-black">
-              We're excited to have you join us! You're now part of a community dedicated to
-              building amazing things. To get started, click the button below to verify your account
-              and explore your dashboard.
+            <Text className="text-[14px] leading-6 text-gray-800">
+              We&apos;re excited to have you join us! You&apos;re now ready to streamline your
+              support workflow and collaborate with your team on TicketFlow.
             </Text>
 
-            <Section className="mt-8 mb-8 text-center">
-              <Button
-                className="bg-brand rounded px-5 py-3 text-center text-[12px] font-semibold text-white no-underline"
-                href="https://yourwebsite.com/dashboard"
-              >
-                Get Started
-              </Button>
-            </Section>
+            {resolvedDashboardUrl ? (
+              <>
+                <Section className="mt-8 mb-8 text-center">
+                  <Button
+                    className="bg-brand rounded px-5 py-3 text-center text-[12px] font-semibold text-white no-underline"
+                    href={resolvedDashboardUrl}
+                  >
+                    Get Started
+                  </Button>
+                </Section>
 
-            <Text className="text-[14px] leading-6 text-black">
-              or copy and paste this URL into your browser:{" "}
-              <a href="https://yourwebsite.com/dashboard" className="text-blue-600 no-underline">
-                https://yourwebsite.com/dashboard
-              </a>
-            </Text>
+                <Text className="text-[14px] leading-6 text-gray-800">
+                  or copy and paste this URL into your browser:{" "}
+                  <Link href={resolvedDashboardUrl} className="text-brand no-underline">
+                    {resolvedDashboardUrl}
+                  </Link>
+                </Text>
+              </>
+            ) : null}
 
-            <Hr className="border-lightWhite8 mx-0 my-6.5 w-full border border-solid" />
+            <Hr className="mx-0 my-6 w-full border border-solid border-gray-200" />
 
-            <Text className="text-gray6 text-[12px] leading-6">
+            <Text className="text-[12px] leading-6 text-gray-500">
               If you were not expecting this email, you can safely ignore it.
             </Text>
+            <Text className="text-center text-xs text-gray-400">TicketFlow</Text>
           </Container>
         </Body>
       </Tailwind>

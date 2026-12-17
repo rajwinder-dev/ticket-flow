@@ -1,4 +1,5 @@
 import { allowedTransitions } from '@org/constants';
+import { log } from '@org/utils';
 import {
   getTenantClient,
   priority,
@@ -15,6 +16,18 @@ import { TicketCommentsService } from '../comments/comments.service';
 import { TicketService } from '../ticket/ticket.service';
 
 export class TicketTransitionService {
+  /** Notifications are best-effort: a failure must never fail the ticket operation. */
+  private static safeNotify = async (
+    payload: Parameters<typeof NotificationService.sendNotification>[0],
+  ) => {
+    try {
+      await NotificationService.sendNotification(payload);
+    } catch (error) {
+      log.error(
+        `Notification failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  };
   static updateStatus = async ({
     ticketId,
     organizationId,
@@ -79,13 +92,12 @@ export class TicketTransitionService {
       const { queueId, assignedTo } = currentData;
 
       if (nextStatus === 'CLOSED' && queueId && assignedTo) {
-        await tx.queueAgent.update({
+        await tx.queueAgent.updateMany({
           where: {
-            queueId_agentId_organizationId: {
-              organizationId,
-              agentId: assignedTo,
-              queueId,
-            },
+            organizationId,
+            agentId: assignedTo,
+            queueId,
+            ticketCount: { gt: 0 },
           },
           data: {
             ticketCount: {
@@ -95,13 +107,11 @@ export class TicketTransitionService {
         });
       }
       if (nextStatus === 'REOPENED' && queueId && assignedTo) {
-        await tx.queueAgent.update({
+        await tx.queueAgent.updateMany({
           where: {
-            queueId_agentId_organizationId: {
-              organizationId,
-              agentId: assignedTo,
-              queueId,
-            },
+            organizationId,
+            agentId: assignedTo,
+            queueId,
           },
           data: {
             ticketCount: {
@@ -116,6 +126,7 @@ export class TicketTransitionService {
           action: 'STATUS_CHANGED',
           fromStatus: currentData?.status,
           toStatus: nextStatus,
+          changedById: userId,
           organizationId,
         },
       });
@@ -132,22 +143,21 @@ export class TicketTransitionService {
       oldData: { status: currentData.status },
       newData: { status: nextStatus },
     });
-    if (currentData?.assignedTo)
-      NotificationService.sendNotification({
+    if (currentData?.assignedTo) {
+      await TicketTransitionService.safeNotify({
         recipientId: currentData.assignedTo,
         userId,
         data: {
           channel: 'IN_APP',
           title: 'Ticket status updated',
           message: `Ticket status updated to ${nextStatus}`,
-          type: 'SYSTEM',
-          metadata: { test: 'test' },
-          expiresAt: new Date(),
+          type: 'TICKET',
           organizationId,
           ticketId,
           actorId: userId,
         },
       });
+    }
     SocketService.invlidOrganizationQuery({ organizationId, keys: ['ticket'] });
     return ticket;
   };
@@ -205,6 +215,7 @@ export class TicketTransitionService {
             action: 'PRIORITY_CHANGED',
             toPriority: priority,
             fromPriority: currentTicket?.priority,
+            changedById: userId,
             organizationId,
           },
         });
@@ -222,19 +233,21 @@ export class TicketTransitionService {
       oldData: { priority: currentTicket?.priority },
       newData: { priority: priority },
     });
-    if (currentTicket?.assignedTo)
-      NotificationService.sendNotification({
+    if (currentTicket?.assignedTo) {
+      await TicketTransitionService.safeNotify({
         recipientId: currentTicket.assignedTo,
         userId,
         data: {
           channel: 'IN_APP',
-          title: 'Ticket status updated',
-          message: `Ticket Priority updated to ${priority}`,
-          type: 'SYSTEM',
-          metadata: { test: 'test' },
-          expiresAt: new Date(),
+          title: 'Ticket priority updated',
+          message: `Ticket priority updated to ${priority}`,
+          type: 'TICKET',
+          organizationId,
+          ticketId,
+          actorId: userId,
         },
       });
+    }
 
     SocketService.invlidOrganizationQuery({ organizationId, keys: ['ticket'] });
     return updatedTicket;
@@ -313,6 +326,9 @@ export class TicketTransitionService {
       action: 'ESCALATED',
       priority: input.priority,
       reason: input.reason,
+      changedById: userId,
+      fromGroupId: currentQueue.queueGroupId ?? undefined,
+      toGroupId: input.groupId ?? currentQueue.queueGroupId ?? undefined,
     });
     await TicketCommentsService.createTicketComment({
       ticketId,
@@ -333,20 +349,21 @@ export class TicketTransitionService {
       newData: updatedTicket,
     });
 
-    if (updatedTicket.assignedTo)
-      NotificationService.sendNotification({
+    if (updatedTicket.assignedTo) {
+      await TicketTransitionService.safeNotify({
         recipientId: updatedTicket.assignedTo,
         userId,
         data: {
           organizationId,
           channel: 'IN_APP',
-          title: ' Ticket Escalated',
+          title: 'Ticket Escalated',
           message: `Ticket ${updatedTicket.code} has been escalated.`,
           type: 'TICKET',
           actorId: userId,
           ticketId: updatedTicket.id,
         },
       });
+    }
 
     // update ticket count for new Agent
     return updatedTicket;
@@ -364,13 +381,20 @@ export class TicketTransitionService {
     targetType: 'AGENT' | 'QUEUE';
     userId: string;
   }) => {
-    // thie AssginedId can be agentId or queueId
+    // assignId can be agentId or queueId
     const tenantDb = getTenantClient(organizationId);
+    const existingTicket = await tenantDb.ticket.findUnique({
+      where: { id: ticketId, organizationId },
+      select: { queueId: true, assignedTo: true },
+    });
+    if (!existingTicket) {
+      throw new appError('Ticket not found', 404, 'NOT_FOUND');
+    }
+
     let queueId: string | undefined;
     let agentId: string | undefined;
     switch (targetType) {
       case 'QUEUE':
-        // assignID = provided queueId
         {
           queueId = assignId;
           agentId = await TicketService.resolveAgentAssignment({
@@ -380,31 +404,47 @@ export class TicketTransitionService {
         }
         break;
       case 'AGENT':
-        // assignID = provided agentId
         {
-          const queueData = await tenantDb.queueAgent.findFirst({
-            where: {
-              agentId,
-              organizationId,
-              active: true,
-            },
-            select: { queueId: true, agentId: true },
-          });
+          if (existingTicket.assignedTo === assignId) {
+            throw new appError(
+              'Already assigned to this agent',
+              409,
+              'CONFLICT_ERROR',
+            );
+          }
+
+          // Prefer the ticket's current queue if the agent is active in it (multi-queue support)
+          let queueData = existingTicket.queueId
+            ? await tenantDb.queueAgent.findFirst({
+                where: {
+                  agentId: assignId,
+                  queueId: existingTicket.queueId,
+                  organizationId,
+                  active: true,
+                },
+                select: { queueId: true, agentId: true },
+              })
+            : null;
+
+          if (!queueData) {
+            queueData = await tenantDb.queueAgent.findFirst({
+              where: {
+                agentId: assignId,
+                organizationId,
+                active: true,
+              },
+              select: { queueId: true, agentId: true },
+            });
+          }
+
           queueId = queueData?.queueId;
           agentId = queueData?.agentId;
         }
-        if (queueId === assignId)
-          throw new appError(
-            'Already assigned to agent ',
-            409,
-            'CONFLICT_ERROR',
-          );
-
         break;
       default:
-        throw new appError('Invalid targetType ', 400);
+        throw new appError('Invalid targetType', 400);
     }
-    if (!queueId) throw new appError('Queue not found ', 404, 'NOT_FOUND');
+    if (!queueId) throw new appError('Queue not found', 404, 'NOT_FOUND');
     if (!agentId)
       throw new appError('Agent not found in queue', 404, 'NOT_FOUND');
     const { updatedTicket, currentTicket } =
@@ -414,6 +454,7 @@ export class TicketTransitionService {
         nextAgentId: agentId,
         nextQueueId: queueId,
         action: 'ASSIGNED',
+        changedById: userId,
       });
     await ActivityService.lagActivity({
       organizationId,
@@ -502,6 +543,7 @@ export class TicketTransitionService {
         id: queueData.queue.id,
         name: queueData.queue.name,
         order: queueData.queue.order,
+        queueGroupId: queueData.queue.queueGroupId,
       },
       nextQueue,
     };
@@ -530,6 +572,8 @@ export class TicketTransitionService {
         ticketId,
       },
       orderBy: { createdAt: 'desc' },
+      skip: offset,
+      take: limit,
       select: {
         action: true,
         fromPriority: true,

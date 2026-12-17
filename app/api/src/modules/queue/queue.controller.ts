@@ -52,7 +52,7 @@ export class QueueController {
   });
   static removeAgents = catchAsync(async (req, res, _next) => {
     const queueId = req.params.id as string;
-    const { agentIds } = req.body.agentIds as RemoveAgentsFromQueueInput;
+    const { agentIds } = req.body as RemoveAgentsFromQueueInput;
     await QueueService.removeAgents({
       queueId,
       organizationId: req.organization.id,

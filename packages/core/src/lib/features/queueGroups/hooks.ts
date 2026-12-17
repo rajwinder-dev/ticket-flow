@@ -39,7 +39,7 @@ export function useQueueGroup({ orgId }: props) {
   });
   const { mutate: changeDefaultGroup, isPending: isChangingDefaultGroup } =
     useMutation({
-      mutationFn: (groupId: string) => queueGroupApi.delete(groupId),
+      mutationFn: (groupId: string) => queueGroupApi.setDefault(groupId),
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ['group', { orgId }] });
       },

@@ -24,7 +24,7 @@ vi.mock('@org/database', () => ({
   getTenantClient: mockGetTenantClient,
 }));
 
-vi.mock('../../core/utils/emailQueue.js', () => ({
+vi.mock('@org/queues', () => ({
   emailQueuePush: mockEmailQueuePush,
 }));
 

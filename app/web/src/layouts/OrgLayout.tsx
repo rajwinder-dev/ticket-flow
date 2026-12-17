@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/ui/spinner';
 import { useGlobalContext } from '@/context/GlobalContext';
 import { useSocket } from '@/context/SocketContext';
 import OrganizationPage from '@/features/organization/pages/OrganizationPage';
@@ -8,7 +9,6 @@ import { useEffect } from 'react';
 import { Outlet, useParams } from 'react-router';
 
 const OrgLayout = () => {
-
   const { socket } = useSocket();
   const { orgId } = useParams();
   const {
@@ -21,13 +21,26 @@ const OrgLayout = () => {
   const { setOrgId } = useGlobalContext();
   useEffect(() => {
     if (orgId) setOrgId(orgId);
-  }, [orgId]);
+  }, [orgId, setOrgId]);
   useEffect(() => {
-    if (!orgId) return;
-  if(!socket) return console.log('no socket');
-    socket.emit('join-org', orgId);
+    if (!orgId || !socket) return;
+    const joinOrg = () => socket.emit('join-org', orgId);
+    if (socket.connected) {
+      joinOrg();
+    }
+    socket.on('connect', joinOrg);
+    return () => {
+      socket.off('connect', joinOrg);
+    };
   }, [orgId, socket]);
-  const { organizations } = useOrganizations({ orgId });
+  const { organizations, isLoadingOrganizations } = useOrganizations({ orgId });
+  if (isLoadingOrganizations) {
+    return (
+      <div className="flex min-h-[60vh] w-full items-center justify-center">
+        <Spinner className="h-6 w-6" />
+      </div>
+    );
+  }
   const isExist = organizations?.data.find((org) => org.id === orgId);
   if (!isExist) return <OrganizationPage />;
 

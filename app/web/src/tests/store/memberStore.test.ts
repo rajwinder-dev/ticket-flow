@@ -1,4 +1,4 @@
-import { useMembersStore } from '@/features/members/store';
+import { useMembersStore } from '@org/core';
 import { beforeEach, describe, expect, test } from 'vitest';
 
 describe('useMembersStore', () => {

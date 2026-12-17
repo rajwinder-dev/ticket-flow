@@ -5,7 +5,31 @@ import App from './App';
 import { api } from '@org/core';
 import { apiUrl } from './config/apiconfig';
 
-api.setContext({ getOrgId: getOrgIdFromUrl }).setApiUrl(apiUrl);
+const PUBLIC_PATHS = [
+  '/',
+  '/login',
+  '/signup',
+  '/forget-password',
+  '/reset-password',
+  '/invite-user',
+];
+
+function handleUnauthorized() {
+  const path = window.location.pathname;
+  const isPublic = PUBLIC_PATHS.some(
+    (p) => path === p || (p !== '/' && path.startsWith(`${p}/`)),
+  );
+  if (!isPublic) {
+    window.location.assign('/login');
+  }
+}
+
+api
+  .setContext({
+    getOrgId: getOrgIdFromUrl,
+    onUnauthorized: handleUnauthorized,
+  })
+  .setApiUrl(apiUrl);
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
@@ -14,5 +38,7 @@ createRoot(document.getElementById('root')!).render(
 
 function getOrgIdFromUrl() {
   const match = window.location.pathname.match(/org\/([^/]+)/);
-  return match?.[1];
+  const id = match?.[1];
+  // "/org/new" is the create-organization page, not a real organization id
+  return id && id !== 'new' ? id : undefined;
 }

@@ -1,4 +1,5 @@
 import { getTenantClient } from '@org/database';
+import { log } from '@org/utils';
 import { ActivityService } from '../../activity/activity.service';
 import { NotificationService } from '../../notification/notification.service';
 import { SocketService } from '../../socket/socket.service';
@@ -32,6 +33,12 @@ export class TicketCommentsService {
         organizationId,
       },
       include: {
+        author: {
+          select: {
+            name: true,
+            email: true,
+          },
+        },
         ticket: {
           select: {
             assignedTo: true,
@@ -48,28 +55,39 @@ export class TicketCommentsService {
       entityId: data.id,
       entityType: 'TICKET',
     });
-    if (data.ticket.assignedTo)
-      NotificationService.sendNotification({
-        recipientId: data.ticket.assignedTo,
-        userId,
-        data: {
-          organizationId,
-          channel: 'IN_APP',
-          title: 'New Comment added',
-          message: `Ticket comment added`,
-          type: 'TICKET',
-          actorId: userId,
-          ticketId: data.ticketId,
-        },
-      });
+    if (data.ticket.assignedTo) {
+      try {
+        await NotificationService.sendNotification({
+          recipientId: data.ticket.assignedTo,
+          userId,
+          data: {
+            organizationId,
+            channel: 'IN_APP',
+            title: 'New Comment added',
+            message: `Ticket comment added`,
+            type: 'TICKET',
+            actorId: userId,
+            ticketId: data.ticketId,
+          },
+        });
+      } catch (error) {
+        log.error(
+          `Comment notification failed: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
 
     SocketService.invlidOrganizationQuery({
       organizationId,
       keys: ['ticket', 'comment'],
     });
     const result = {
+      id: data.id,
       comment: data.comment,
       authorId: userId,
+      createdAt: data.createdAt,
+      isInternal: data.isInternal,
+      author: data.author ?? null,
     };
     return result;
   };
@@ -93,6 +111,7 @@ export class TicketCommentsService {
         comment: true,
         createdAt: true,
         id: true,
+        isInternal: true,
         author: { select: { name: true, email: true } },
       },
       orderBy: { createdAt: 'asc' },

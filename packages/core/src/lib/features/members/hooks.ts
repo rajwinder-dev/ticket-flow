@@ -2,36 +2,73 @@ import type { FilterOptions } from '@org/web-utils';
 import type { InviteUserOrganizationInput } from '@org/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { memberApi } from './api.js';
-interface props {
-  filterOptions?: FilterOptions;
+
+export const useMemberList = ({
+  orgId,
+  filterOptions,
+  enabled = true,
+}: {
   orgId: string | undefined;
-  token?: string;
-}
-export const useMember = ({ filterOptions, orgId, token }: props) => {
-  const queryClient = useQueryClient();
-  const {
-    data: members,
-    isLoading: isLoadingMembers,
-    error: membersError,
-  } = useQuery({
+  filterOptions?: FilterOptions;
+  enabled?: boolean;
+}) =>
+  useQuery({
     queryKey: ['member', { orgId }, { filterOptions }],
     queryFn: () => memberApi.getMembers(filterOptions!),
-    enabled: !!orgId,
+    enabled: Boolean(orgId) && enabled,
   });
-  const {
-    data: inviteDetails,
-    isLoading: isLoadingInviteDetails,
-    error: InviteError,
-  } = useQuery({
+
+export const usePendingInvites = ({
+  orgId,
+  enabled = true,
+}: {
+  orgId: string | undefined;
+  enabled?: boolean;
+}) =>
+  useQuery({
+    queryKey: ['member', 'invites', { orgId }],
+    queryFn: () => memberApi.getPendingInvites(),
+    enabled: Boolean(orgId) && enabled,
+  });
+
+export const useInviteDetails = (token?: string) =>
+  useQuery({
     queryKey: ['invite', { token }],
     queryFn: () => memberApi.getInviteDetails(token!),
-    enabled: !!token,
+    enabled: Boolean(token),
     retry: false,
   });
+
+export const useMemberMutations = (orgId: string | undefined) => {
+  const queryClient = useQueryClient();
+
   const { mutate: inviteUserMutate, isPending: isInvitingUser } = useMutation({
     mutationFn: (data: InviteUserOrganizationInput) =>
       memberApi.inviteUser(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ['member', 'invites', { orgId }],
+      });
+    },
   });
+  const { mutate: revokeInviteMutate, isPending: isRevokingInvite } =
+    useMutation({
+      mutationFn: (inviteId: string) => memberApi.revokeInvite(inviteId),
+      onSuccess: () => {
+        queryClient.invalidateQueries({
+          queryKey: ['member', 'invites', { orgId }],
+        });
+      },
+    });
+  const { mutate: resendInviteMutate, isPending: isResendingInvite } =
+    useMutation({
+      mutationFn: (inviteId: string) => memberApi.resendInvite(inviteId),
+      onSuccess: () => {
+        queryClient.invalidateQueries({
+          queryKey: ['member', 'invites', { orgId }],
+        });
+      },
+    });
 
   const { mutate: acceptInviteMutate, isPending: isAcceptingInvite } =
     useMutation({
@@ -68,22 +105,58 @@ export const useMember = ({ filterOptions, orgId, token }: props) => {
       queryClient.invalidateQueries({ queryKey: ['role', { orgId }] });
     },
   });
+
   return {
-    members,
-    isLoadingMembers,
     inviteUserMutate,
     isInvitingUser,
+    revokeInviteMutate,
+    isRevokingInvite,
+    resendInviteMutate,
+    isResendingInvite,
     acceptInviteMutate,
     isAcceptingInvite,
     assignQueueMutate,
     isAssigningQueue,
+    unassignQueueMutate,
+    isUnAssigningQueue,
     updateRoleMutate,
     isUpdatingRole,
+  };
+};
+
+interface props {
+  filterOptions?: FilterOptions;
+  orgId: string | undefined;
+  token?: string;
+}
+export const useMember = ({ filterOptions, orgId, token }: props) => {
+  const {
+    data: members,
+    isLoading: isLoadingMembers,
+    error: membersError,
+  } = useMemberList({ orgId, filterOptions, enabled: !token });
+  const {
+    data: inviteDetails,
+    isLoading: isLoadingInviteDetails,
+    error: InviteError,
+  } = useInviteDetails(token);
+  const {
+    data: pendingInvites,
+    isLoading: isLoadingPendingInvites,
+    error: pendingInvitesError,
+  } = usePendingInvites({ orgId, enabled: !token });
+  const mutations = useMemberMutations(orgId);
+
+  return {
+    members,
+    isLoadingMembers,
+    membersError,
     inviteDetails,
     isLoadingInviteDetails,
     InviteError,
-    unassignQueueMutate,
-    isUnAssigningQueue,
-    membersError,
+    pendingInvites,
+    isLoadingPendingInvites,
+    pendingInvitesError,
+    ...mutations,
   };
 };

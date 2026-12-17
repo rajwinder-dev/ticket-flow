@@ -23,6 +23,7 @@ vi.mock('@org/utils', () => ({
 vi.mock('../../config/env', () => ({
   env: {
     geminiApiKey: 'test-api-key',
+    geminiModel: 'gemini-2.5-flash',
   },
 }));
 
@@ -43,7 +44,7 @@ describe('AiServiceClass', () => {
   // --- constructor -------------------------------------------------------
 
   it('wires the AiService instance up to the mocked GoogleGenAI client', () => {
-    expect(AiService.ai.models.generateContent).toBe(mockGenerateContent);
+    expect(AiService.ai!.models.generateContent).toBe(mockGenerateContent);
   });
 
   // --- generateGeminiResponse --------------------------------------------
@@ -64,7 +65,7 @@ describe('AiServiceClass', () => {
       expect(mockGenerateContent).toHaveBeenCalledTimes(1);
 
       const callArgs = mockGenerateContent.mock.calls[0][0];
-      expect(callArgs.model).toBe('gemini-3.1-flash-lite');
+      expect(callArgs.model).toBe('gemini-2.5-flash');
       expect(callArgs.config).toEqual({
         responseMimeType: 'application/json',
         temperature: 0.5,

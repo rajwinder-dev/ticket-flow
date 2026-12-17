@@ -1,39 +1,32 @@
 import 'dotenv/config';
-import { Worker, QueueEvents } from 'bullmq';
-import { Redis } from 'ioredis';
+import { Worker, QueueEvents, type ConnectionOptions } from 'bullmq';
 import { EmailQueueInput } from '@org/zod';
 import { log } from '@org/utils';
 import { EmailQueueService } from './email/email-queue.service.js';
 import { selectTemplate } from './template.map.js';
 import { providerData } from './email/email-queue.types.js';
-import { getTenantClient } from '@org/database';
+import { getTenantClient, prisma } from '@org/database';
 
-const connection = new Redis({
-  host: process.env.REDIS_HOST,
-  port: Number(process.env.REDIS_PORT),
-  username: process.env.REDIS_USERNAME,
-  password: process.env.REDIS_PASSWORD,
+const EMAIL_QUEUE_NAME = 'email-queue';
 
-  maxRetriesPerRequest: null,
-  tls: process.env.REDIS_TLS ? {} : undefined,
-  retryStrategy: (times) => Math.min(times * 200, 2000),
-  reconnectOnError: () => true,
-  keepAlive: 10000,
-  enableReadyCheck: true,
-});
+function createRedisConnectionOptions(): ConnectionOptions {
+  return {
+    host: process.env.REDIS_HOST || 'localhost',
+    port: Number(process.env.REDIS_PORT) || 6379,
+    username: process.env.REDIS_USERNAME || undefined,
+    password: process.env.REDIS_PASSWORD || undefined,
+    maxRetriesPerRequest: null,
+    tls: process.env.REDIS_TLS ? {} : undefined,
+    retryStrategy: (times: number) => Math.min(times * 200, 2000),
+    reconnectOnError: () => true,
+    keepAlive: 10000,
+    enableReadyCheck: true,
+  };
+}
 
-// Redis connection logs
-connection.on('connect', () => {
-  log.success('Redis connected');
-});
-
-connection.on('error', (err: { message: string }) => {
-  log.error(err?.message);
-});
-
-// Worker
+// Worker (uses its own dedicated Redis connection)
 const worker = new Worker(
-  'email-queue',
+  EMAIL_QUEUE_NAME,
   async (job) => {
     log.info(`Processing email job: ${job.id}`);
     const { isSystemEmail, to, subject, organizationId, data, template } =
@@ -41,8 +34,9 @@ const worker = new Worker(
 
     const jsx = selectTemplate(template, data);
 
+    let sendResult: { messageId?: string | null } | undefined;
     if (isSystemEmail) {
-      await EmailQueueService.sendSystemEmail({
+      sendResult = await EmailQueueService.sendSystemEmail({
         to,
         subject,
         jsx,
@@ -51,16 +45,17 @@ const worker = new Worker(
       if (!organizationId) throw new Error('organizationId undefined');
       const tenantDb = getTenantClient(organizationId);
       const providers = (await tenantDb.emailProvider.findMany({
-        where: { organizationId },
+        where: { organizationId, active: true },
+        orderBy: { priority: 'asc' },
         select: {
           providerType: true,
           credentials: true,
           fromEmail: true,
         },
       })) as providerData[];
-      if (!providers.length) throw new Error('No email providers found');
+      if (!providers.length) throw new Error('No active email providers found');
 
-      await EmailQueueService.sendEmail({
+      sendResult = await EmailQueueService.sendEmail({
         to,
         subject,
         jsx,
@@ -68,14 +63,14 @@ const worker = new Worker(
       });
     }
 
-    // Simulate email sending
     return {
       success: true,
       email: to,
+      messageId: sendResult?.messageId ?? null,
     };
   },
   {
-    connection: connection as any,
+    connection: createRedisConnectionOptions(),
 
     limiter: {
       max: 100,
@@ -109,7 +104,7 @@ worker.on('stalled', (jobId) => {
 });
 
 worker.on('error', (err) => {
-  log.error(err.message);
+  log.error(`Worker error: ${err.message}`);
 });
 
 worker.on('closing', () => {
@@ -120,8 +115,9 @@ worker.on('closed', () => {
   log.info('Worker closed');
 });
 
-const queueEvents = new QueueEvents('EmailQueue', {
-  connection: connection as any,
+// QueueEvents (uses its own separate Redis connection)
+const queueEvents = new QueueEvents(EMAIL_QUEUE_NAME, {
+  connection: createRedisConnectionOptions(),
 });
 
 queueEvents.on('waiting', ({ jobId }) => {
@@ -137,13 +133,29 @@ queueEvents.on('failed', ({ jobId, failedReason }) => {
   log.info(failedReason);
 });
 
-// Graceful shutdown
-process.on('SIGINT', async () => {
-  log.info('Shutting down worker...');
-
-  await worker.close();
-  await queueEvents.close();
-  await connection.quit();
-
-  process.exit(0);
+queueEvents.on('error', (err) => {
+  log.error(`QueueEvents error: ${err.message}`);
 });
+
+// Graceful shutdown
+let isShuttingDown = false;
+async function shutdown(signal: string) {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+  log.info(`Received ${signal}. Shutting down email worker...`);
+
+  try {
+    await worker.close();
+    await queueEvents.close();
+    await prisma.$disconnect();
+    process.exit(0);
+  } catch (err) {
+    log.error(
+      `Error during shutdown: ${err instanceof Error ? err.message : String(err)}`,
+    );
+    process.exit(1);
+  }
+}
+
+process.on('SIGINT', () => void shutdown('SIGINT'));
+process.on('SIGTERM', () => void shutdown('SIGTERM'));

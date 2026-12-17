@@ -6,7 +6,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { type TicketPriority } from '@org/zod';
-import { useTicket } from '@org/core';
+import { useTicketMutations } from '@org/core';
 import { ticketPriority } from '@org/constants';
 import { useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -20,10 +20,12 @@ interface props {
 }
 export const TicketPriorityCell = ({ ticket, size = 'default' }: props) => {
   const { orgId, ticketId } = useParams();
-  const { updateTicketPriority, isUpdatingTicketPriority } = useTicket({
-    orgId,
-    ticketId,
-  });
+  const { updateTicketPriority, isUpdatingTicketPriority } = useTicketMutations(
+    {
+      orgId,
+      ticketId,
+    },
+  );
 
   return (
     <Select

@@ -9,7 +9,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
@@ -56,12 +55,6 @@ export function TicketCard({
 
             <DropdownMenuItem onClick={() => handleOpenEscalateForm(ticket)}>
               Escalate
-            </DropdownMenuItem>
-
-            <DropdownMenuSeparator />
-
-            <DropdownMenuItem className="text-destructive">
-              Delete ticket
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

@@ -22,23 +22,20 @@ export const validId = z
 export const validString = z
   .string()
   .trim()
-  .min(1, "Must be at at least 2 characters")
-  .max(50, "Must be at most 50 characters")
-  .toLowerCase();
+  .min(1, "Must be at least 1 character")
+  .max(200, "Must be at most 200 characters");
 
 export const validDescription = z
   .string()
   .trim()
   .min(5, "Description must be at least 5 characters")
-  .max(100, "Description must be at most 100 characters")
-  .toLowerCase();
+  .max(500, "Description must be at most 500 characters");
 
 export const validBigDescription = z
   .string()
   .trim()
   .min(10, "Description must be at least 10 characters")
-  .max(500, "Description must be at most 500 characters")
-  .toLowerCase(); // Increased max slightly
+  .max(10000, "Description must be at most 10000 characters");
 
 // --- Contact & Security ---
 
@@ -69,7 +66,7 @@ export const validPermissions = z.record(
   z.string().trim().min(1),
   z.array(z.string().trim().min(1)).min(1, "Each resource must have at least one permission"),
 );
-const domainRegex = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-12]{2,}$/i;
+const domainRegex = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i;
 
 export const validDomain = z
   .string()

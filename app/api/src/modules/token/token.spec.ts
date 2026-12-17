@@ -166,6 +166,7 @@ describe('TokenService', () => {
           type: 'INVITE_USER',
           status: 'PENDING',
           email: 'a@example.com',
+          organizationId: 'org-1',
         },
         data: { status: 'REVOKED' },
       });

@@ -1,5 +1,4 @@
 import { getTenantClient, TicketStatus } from '@org/database';
-import { startOfWeek } from 'date-fns';
 
 export class dashboardService {
   static ticketSummary = async (organizationId: string) => {
@@ -31,6 +30,7 @@ export class dashboardService {
       'CLOSED',
       'ON_HOLD',
       'REOPENED',
+      'ESCALATED',
     ];
     for (const status of statuses) {
       if (!formattedData[status]) {
@@ -44,9 +44,6 @@ export class dashboardService {
     const data = await tenantdb.ticket.findMany({
       where: {
         organizationId,
-        updatedAt: {
-          gt: startOfWeek(new Date()),
-        },
       },
       orderBy: {
         updatedAt: 'desc',

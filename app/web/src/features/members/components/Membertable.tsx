@@ -156,7 +156,12 @@ export function MembersTable() {
                         <Badge>{member.role}</Badge>
                       </TableCell>
                       <TableCell>
-                        {/* Status elements can mount layout tokens neatly here */}
+                        <Badge
+                          variant="outline"
+                          className="border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                        >
+                          Active
+                        </Badge>
                       </TableCell>
                       <TableCell>
                         {member.queues && member.queues.length > 0 ? (

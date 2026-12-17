@@ -104,7 +104,7 @@
       "outputs": ["{projectRoot}/src/generated"]
     },
     "build": {
-      "dependsOn": ["^generate", "generate"]
+      "dependsOn": ["^build", "^generate", "generate"]
     },
     "dev": {
       "dependsOn": ["^generate", "generate"]

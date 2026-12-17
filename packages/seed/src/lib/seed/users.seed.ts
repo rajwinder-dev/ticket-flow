@@ -1,9 +1,9 @@
 import { faker } from '@faker-js/faker';
 import { log } from '@org/utils';
 import { prisma } from '@org/database';
-import { hashPassword } from '@org/auth';
+import { hashCredentialPassword } from '../password.js';
 
-const SEED_PASSWORD = '8968585382';
+const SEED_PASSWORD = 'Demo@1234';
 export async function seedUsers({ count = 50 }: { count: number }) {
   const current = await prisma.user.count();
   count = count - current;
@@ -17,8 +17,8 @@ export async function seedUsers({ count = 50 }: { count: number }) {
   const emails = new Set<string>();
   const fakeUsers: { email: string; name: string }[] = [
     {
-      email: 'rajwindersxxx@gmail.com',
-      name: 'Rajwinder',
+      email: 'owner@ticketflow.dev',
+      name: 'Elena Vance',
     },
   ];
 
@@ -32,16 +32,17 @@ export async function seedUsers({ count = 50 }: { count: number }) {
     });
   }
 
-  const sharedHashedPassword = await hashPassword(SEED_PASSWORD);
+  const sharedHashedPassword = await hashCredentialPassword(SEED_PASSWORD);
 
   await prisma.user.createMany({
-    data: fakeUsers.map((u) => ({
+    data: fakeUsers.map((u, idx) => ({
       email: u.email,
       name: u.name,
-      phoneNo: faker.phone.number(),
+      phoneNo: `+1415${String(1000000 + idx).slice(-7)}`,
       location: faker.location.streetAddress(),
       avatar: faker.image.avatar(),
       emailVerified: true,
+      isOnboarded: true,
     })),
     skipDuplicates: true,
   });

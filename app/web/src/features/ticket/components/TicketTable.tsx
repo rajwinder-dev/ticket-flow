@@ -5,7 +5,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
@@ -199,7 +198,9 @@ const TicketTable = () => {
                         <p className="text-wrap">{ticket.subject}</p>
 
                         <p className="text-muted-foreground text-wrap  text-xs font-normal">
-                          {ticket.description?.slice(0, 70) + '...'}
+                          {ticket.description
+                            ? `${ticket.description.slice(0, 70)}${ticket.description.length > 70 ? '...' : ''}`
+                            : 'No description'}
                         </p>
                       </Link>
                     </TableCell>
@@ -242,10 +243,6 @@ const TicketTable = () => {
                             onClick={() => handleOpenEscalateForm(ticket)}
                           >
                             Escalate
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem className="text-destructive">
-                            Delete ticket
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>

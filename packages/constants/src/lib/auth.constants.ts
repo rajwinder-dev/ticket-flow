@@ -20,7 +20,7 @@ export const permissions = {
   queue: ["create", "edit", "delete", "view_all", "details", "summary"],
   activity: ["view"],
   customer: ["create", "edit", "view_all"],
-  member: ["view_all", "change_role", "assign_queue", "unassign_queue"],
+  member: ["view_all", "change_role", "assign_queue", "unassign_queue", "invite"],
 } as const;
 
 export const modules = Object.keys(permissions) as Array<keyof typeof permissions>;

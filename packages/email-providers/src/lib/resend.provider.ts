@@ -28,9 +28,12 @@ export class ResendService {
     const { data, error } = await this.resend.emails.send(mailOptions);
 
     if (error) {
-      return console.error({ error });
+      throw new Error(error.message || 'Failed to send email via Resend');
     }
-    return data;
+    return {
+      ...data,
+      messageId: data?.id ?? null,
+    };
   }
   async verify(email: string) {
     const { data, error } = await this.resend.emails.send({
@@ -58,11 +61,18 @@ export class ResendService {
   }
   async getEmailDetails(messageId: string) {
     const emailData = await this.resend.emails.receiving.get(messageId);
+    if (emailData.error) {
+      throw new Error(
+        emailData.error.message || 'Failed to fetch email details from Resend',
+      );
+    }
     const data = {
       html: emailData.data?.html,
       attachments: emailData.data?.attachments,
       text: emailData.data?.text,
       replyTo: emailData.data?.reply_to,
+      headers: emailData.data?.headers ?? null,
+      messageId: emailData.data?.message_id ?? null,
     };
     return data;
   }

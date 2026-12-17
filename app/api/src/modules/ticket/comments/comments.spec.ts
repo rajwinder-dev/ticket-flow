@@ -21,6 +21,10 @@ vi.mock('@org/database', () => ({
   })),
 }));
 
+vi.mock('@org/utils', () => ({
+  log: { error: vi.fn() },
+}));
+
 vi.mock('../../activity/activity.service', () => ({
   ActivityService: {
     lagActivity: vi.fn(),
@@ -58,6 +62,9 @@ describe('TicketCommentsService', () => {
         ticketId: 'ticket_1',
         authorId: 'user_1',
         comment: 'Hello',
+        isInternal: false,
+        createdAt: new Date('2024-01-01'),
+        author: { name: 'Jane', email: 'jane@example.com' },
         ticket: { assignedTo: 'user_2' },
       };
       mockCreate.mockResolvedValue(mockData);
@@ -81,6 +88,7 @@ describe('TicketCommentsService', () => {
           organizationId: 'org_1',
         },
         include: {
+          author: { select: { name: true, email: true } },
           ticket: { select: { assignedTo: true } },
         },
       });
@@ -115,8 +123,12 @@ describe('TicketCommentsService', () => {
       });
 
       expect(result).toEqual({
+        id: 'comment_1',
         authorId: 'user_1',
         comment: 'Hello',
+        createdAt: new Date('2024-01-01'),
+        isInternal: false,
+        author: { name: 'Jane', email: 'jane@example.com' },
       });
     });
 
@@ -168,6 +180,7 @@ describe('TicketCommentsService', () => {
           comment: true,
           createdAt: true,
           id: true,
+          isInternal: true,
           author: { select: { name: true, email: true } },
         },
         orderBy: { createdAt: 'asc' },

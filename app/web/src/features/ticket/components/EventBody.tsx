@@ -48,6 +48,48 @@ export function EventBody({ event }: { event: TicketTransitionSchema }) {
     );
   }
 
+  if (event.action === "ASSIGNED" && (event.fromAgent || event.toAgent)) {
+    return (
+      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+        {event.fromAgent?.name && (
+          <>
+            <AgentChip username={event.fromAgent.name} />
+            <ArrowRight size={14} />
+          </>
+        )}
+        {event.toAgent?.name && <AgentChip username={event.toAgent.name} />}
+      </div>
+    );
+  }
+
+  if (event.action === "QUEUE_CHANGED" && (event.fromQueue || event.toQueue)) {
+    return (
+      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+        {event.fromQueue?.name && (
+          <>
+            <QueueTag name={event.fromQueue.name} />
+            <ArrowRight size={14} />
+          </>
+        )}
+        {event.toQueue?.name && <QueueTag name={event.toQueue.name} />}
+      </div>
+    );
+  }
+
+  if (event.action === "GROUP_CHANGED" && (event.fromGroup || event.toGroup)) {
+    return (
+      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+        {event.fromGroup?.name && (
+          <>
+            <QueueTag name={event.fromGroup.name} />
+            <ArrowRight size={14} />
+          </>
+        )}
+        {event.toGroup?.name && <QueueTag name={event.toGroup.name} />}
+      </div>
+    );
+  }
+
   if (event.action === "NOTE_ADDED" && event.note) {
     return (
       <p className="text-muted-foreground bg-muted/60 border-border/40 mt-1 rounded-md border px-2.5 py-1.5 text-xs italic">

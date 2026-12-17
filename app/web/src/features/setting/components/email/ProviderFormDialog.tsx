@@ -18,6 +18,7 @@ import {
 import { useEmail } from '@org/core';
 import type { CreateEmailProviderInput, EmailProviderSchema } from '@org/zod';
 import { KeyRound, Mail, Webhook } from 'lucide-react';
+import { useEffect } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -52,11 +53,22 @@ export function ProviderFormDialog({
   } = useForm<CreateEmailProviderInput>({
     defaultValues: {
       providerType: 'RESEND',
-      fromEmail: providerData?.fromEmail,
+      fromEmail: providerData?.fromEmail ?? '',
       credentials: { apiKey: '' },
       webhookSecret: '',
     },
   });
+
+  useEffect(() => {
+    if (open) {
+      reset({
+        providerType: (providerData?.providerType as 'RESEND') || 'RESEND',
+        fromEmail: providerData?.fromEmail ?? '',
+        credentials: { apiKey: '' },
+        webhookSecret: '',
+      });
+    }
+  }, [open, providerData, reset]);
 
   const onSubmit = (data: CreateEmailProviderInput) => {
     if (isEditing) {
@@ -110,7 +122,7 @@ export function ProviderFormDialog({
               render={({ field }) => (
                 <Select
                   onValueChange={field.onChange}
-                  defaultValue={field.value}
+                  value={field.value}
                 >
                   <SelectTrigger className="w-full">
                     <SelectValue />
