@@ -96,5 +96,5 @@ jobs:
       - name: Setup runtime RLS role
         run: pnpm exec nx run @org/database:setup-role
 
-      # - name: Run all tests
-      #   run: pnpm run test
+      - name: Run all tests
+        run: pnpm run test
